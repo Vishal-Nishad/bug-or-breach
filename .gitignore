@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Database & Environment
+*.env
+!.env.example
+pgdata/
+*.sqlite3
+
+# Logs & Runtime
+*.log
+logs/
+
+# IDE & OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+
+# Local development TLS certificates
+infra/nginx/certs/*.key
+infra/nginx/certs/*.crt
+
+# Node and Go builds
+node_modules/
+bin/
+
+# Packet captures
+*.pcap
+*.pcapng
