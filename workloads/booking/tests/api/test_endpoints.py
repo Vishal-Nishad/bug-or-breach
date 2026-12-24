@@ -1,5 +1,7 @@
-import pytest
-from datetime import date, timedelta
+from fastapi.testclient import TestClient
+
+from app.main import app
+from tests.helpers import future
 
 def test_create_guest(client, sample_guest_data):
     response = client.post("/api/v1/guests/", json=sample_guest_data)
@@ -63,8 +65,8 @@ def test_update_reservation(client, sample_reservation_data):
     
     # Actualizamos la reserva
     update_data = {
-        "check_in_date": "2024-04-10",
-        "check_out_date": "2024-04-15"
+        "check_in_date": future(40),
+        "check_out_date": future(45)
     }
     response = client.put(f"/api/v1/reservations/{reservation_id}", json=update_data)
     assert response.status_code == 200
@@ -88,9 +90,40 @@ def test_overlapping_reservation(client, sample_reservation_data):
     overlapping_data = {
         "guest_id": sample_reservation_data["guest_id"],
         "unit_id": sample_reservation_data["unit_id"],
-        "check_in_date": "2024-04-03",  # Se solapa con la reserva anterior (01-05)
-        "check_out_date": "2024-04-07"   # Se solapa con la reserva anterior (01-05)
+        "check_in_date": future(32),
+        "check_out_date": future(36)
     }
     response = client.post("/api/v1/reservations/", json=overlapping_data)
-    assert response.status_code == 400, f"Expected 400 but got {response.status_code}: {response.json()}"
-    assert "Unit is already reserved for these dates" in response.json()["detail"] 
+    assert response.status_code == 409
+    body = response.json()
+    assert body["success"] is False
+    assert body["message"] == "Unit is already reserved for these dates"
+
+
+def test_unknown_unit_returns_404(client, sample_reservation_data):
+    response = client.post("/api/v1/reservations/", json={**sample_reservation_data, "unit_id": 999999})
+    assert response.status_code == 404
+    assert response.json()["message"] == "Unit not found"
+
+
+def test_invalid_input_returns_422(client):
+    response = client.post("/api/v1/guests/", json={"name": "A"})
+    assert response.status_code == 422
+    assert response.json()["error_type"] == "VALIDATION_ERROR"
+
+
+def test_unexpected_error_returns_500_as_json(client, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("secret detail")
+
+    monkeypatch.setattr("app.crud.crud.get_guests", broken)
+    response = TestClient(app, raise_server_exceptions=False).get("/api/v1/guests/")
+    assert response.status_code == 500
+    assert response.json()["error_type"] == "INTERNAL_SERVER_ERROR"
+    assert "secret detail" not in response.text
+
+
+def test_booking_queues_one_confirmation_email(client, sample_reservation_data, sent_tasks):
+    response = client.post("/api/v1/reservations/", json=sample_reservation_data)
+    assert response.status_code == 200
+    assert [name for name, _ in sent_tasks] == ["send_reservation_email"]

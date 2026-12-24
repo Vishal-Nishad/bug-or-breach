@@ -100,7 +100,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     return JSONResponse(
         status_code=422,
         content={
-            "success": false,
+            "success": False,
             "status_code": 422,
             "error_type": "VALIDATION_ERROR",
             "message": f"{field}: {error_msg}" if field else error_msg,
@@ -116,7 +116,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     return JSONResponse(
         status_code=exc.status_code,
         content={
-            "success": false,
+            "success": False,
             "status_code": exc.status_code,
             "error_type": "HTTP_ERROR",
             "message": exc.detail,
@@ -132,7 +132,7 @@ async def global_exception_handler(request: Request, exc: Exception):
     return JSONResponse(
         status_code=500,
         content={
-            "success": false,
+            "success": False,
             "status_code": 500,
             "error_type": "INTERNAL_SERVER_ERROR",
             "message": "An unexpected error occurred. Please try again later.",
