@@ -1,3 +1,4 @@
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import date
@@ -34,6 +35,19 @@ def get_unit(db: Session, unit_id: int):
     return db.query(models.Unit).filter(models.Unit.id == unit_id).first()
 
 # Reservation CRUD operations
+ALREADY_RESERVED = "Unit is already reserved for these dates"
+EXCLUSION_VIOLATION = "23P01"  # Postgres error code
+
+def commit_reservation(db: Session):
+    """Commit, and report the database's own double-booking check as a normal conflict."""
+    try:
+        db.commit()
+    except IntegrityError as e:
+        db.rollback()
+        if getattr(e.orig, "pgcode", None) == EXCLUSION_VIOLATION:
+            raise ValueError(ALREADY_RESERVED) from e
+        raise
+
 def has_overlapping_reservation(db: Session, unit_id: int, check_in: date, check_out: date, exclude_reservation_id: Optional[int] = None):
     query = db.query(models.Reservation).filter(
         models.Reservation.unit_id == unit_id,
@@ -68,12 +82,12 @@ def create_reservation(db: Session, reservation: schemas.ReservationCreate):
     
     # 3. Check for overlapping reservations while holding the unit lock
     if has_overlapping_reservation(db, reservation.unit_id, reservation.check_in_date, reservation.check_out_date):
-        raise ValueError("Unit is already reserved for these dates")
+        raise ValueError(ALREADY_RESERVED)
     
     # 4. Insert reservation and commit transaction (releasing the lock)
     db_reservation = models.Reservation(**reservation.model_dump())
     db.add(db_reservation)
-    db.commit()
+    commit_reservation(db)
     db.refresh(db_reservation)
     return db_reservation
 
@@ -84,12 +98,19 @@ def get_reservation(db: Session, reservation_id: int):
     return db.query(models.Reservation).filter(models.Reservation.id == reservation_id).first()
 
 def update_reservation(db: Session, reservation_id: int, reservation_update: schemas.ReservationUpdate):
-    db_reservation = db.query(models.Reservation).filter(models.Reservation.id == reservation_id).first()
+    # 1. Lock the reservation, so two changes to it cannot each check half of the result.
+    # Always lock the reservation before the unit. A fixed order prevents deadlocks.
+    db_reservation = (
+        db.query(models.Reservation)
+        .filter(models.Reservation.id == reservation_id)
+        .with_for_update()
+        .first()
+    )
     if not db_reservation:
         raise ValueError("Reservation not found")
     
-    # Get the values to update
-    update_data = reservation_update.model_dump(exclude_unset=True)
+    # Get the values to update. A field sent as null means "no change".
+    update_data = reservation_update.model_dump(exclude_unset=True, exclude_none=True)
     
     # If updating dates or unit, check for overlaps
     if any(key in update_data for key in ['check_in_date', 'check_out_date', 'unit_id']):
@@ -97,8 +118,18 @@ def update_reservation(db: Session, reservation_id: int, reservation_update: sch
         check_in = update_data.get('check_in_date', db_reservation.check_in_date)
         check_out = update_data.get('check_out_date', db_reservation.check_out_date)
         
+        # The request may contain only one date, so check it against the saved one
+        if check_out <= check_in:
+            raise ValueError("check_out_date must be strictly after check_in_date")
+        
+        # 2. Lock the target unit, the same lock that create_reservation takes
+        unit = db.query(models.Unit).filter(models.Unit.id == unit_id).with_for_update().first()
+        if not unit:
+            raise ValueError("Unit not found")
+        
+        # 3. Check for overlaps while holding the lock
         if has_overlapping_reservation(db, unit_id, check_in, check_out, reservation_id):
-            raise ValueError("Unit is already reserved for these dates")
+            raise ValueError(ALREADY_RESERVED)
     
     # If updating guest_id, verify guest exists
     if 'guest_id' in update_data:
@@ -106,17 +137,11 @@ def update_reservation(db: Session, reservation_id: int, reservation_update: sch
         if not guest:
             raise ValueError("Guest not found")
     
-    # If updating unit_id, verify unit exists
-    if 'unit_id' in update_data:
-        unit = db.query(models.Unit).filter(models.Unit.id == update_data['unit_id']).first()
-        if not unit:
-            raise ValueError("Unit not found")
-    
     # Update the reservation
     for key, value in update_data.items():
         setattr(db_reservation, key, value)
     
-    db.commit()
+    commit_reservation(db)
     db.refresh(db_reservation)
     return db_reservation
 

@@ -12,6 +12,15 @@ from app.utils.idempotency import check_idempotency, save_idempotent_response, c
 
 router = APIRouter()
 
+def booking_error(e: ValueError) -> HTTPException:
+    """Turn a booking rule that failed into the right HTTP status."""
+    message = str(e)
+    if "already reserved" in message:
+        return HTTPException(status_code=409, detail=message)
+    if "not found" in message:
+        return HTTPException(status_code=404, detail=message)
+    return HTTPException(status_code=400, detail=message)
+
 @router.post("/guests/", response_model=schemas.GuestResponse)
 def create_guest(guest: schemas.GuestCreate, db: Session = Depends(get_db)):
     return crud.create_guest(db=db, guest=guest)
@@ -65,11 +74,7 @@ def create_reservation(
     except ValueError as e:
         if idempotency_key:
             clear_idempotency_key(idempotency_key)
-        
-        detail_msg = str(e)
-        if "already reserved" in detail_msg:
-            raise HTTPException(status_code=409, detail=detail_msg)
-        raise HTTPException(status_code=404, detail=detail_msg)
+        raise booking_error(e)
     except Exception as e:
         if idempotency_key:
             clear_idempotency_key(idempotency_key)
@@ -122,7 +127,11 @@ def read_reservations(skip: int = 0, limit: int = 100, db: Session = Depends(get
 def update_reservation(reservation_id: int, reservation_update: schemas.ReservationUpdate, db: Session = Depends(get_db)):
     try:
         updated = crud.update_reservation(db=db, reservation_id=reservation_id, reservation_update=reservation_update)
-        invalidate_units_cache()
-        return updated
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise booking_error(e)
+
+    # As in create_reservation: free the database connection before replying
+    response = schemas.ReservationResponse.model_validate(updated)
+    db.close()
+    invalidate_units_cache()
+    return response

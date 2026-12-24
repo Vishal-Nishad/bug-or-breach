@@ -1,6 +1,10 @@
-from sqlalchemy import Column, Integer, String, Date, ForeignKey, Boolean, Text, func
+from sqlalchemy import DDL, Column, Integer, String, Date, ForeignKey, Boolean, Text, event, func, text
+from sqlalchemy.dialects.postgresql import ExcludeConstraint
 from sqlalchemy.orm import relationship
 from app.database.database import Base
+
+# Lets one GiST index compare plain numbers (the unit) together with date ranges.
+event.listen(Base.metadata, "before_create", DDL("CREATE EXTENSION IF NOT EXISTS btree_gist"))
 
 class Guest(Base):
     __tablename__ = "guests"
@@ -23,6 +27,17 @@ class Unit(Base):
 
 class Reservation(Base):
     __tablename__ = "reservations"
+    # Safety net: Postgres refuses two active reservations for one unit on the same
+    # night, even if the app forgets to check. "[)" leaves out the check-out day.
+    __table_args__ = (
+        ExcludeConstraint(
+            ("unit_id", "="),
+            (text("daterange(check_in_date, check_out_date, '[)')"), "&&"),
+            name="no_double_booking",
+            using="gist",
+            where=text("status = 'active'"),
+        ),
+    )
     
     id = Column(Integer, primary_key=True, index=True)
     guest_id = Column(Integer, ForeignKey("guests.id", ondelete="CASCADE"))
