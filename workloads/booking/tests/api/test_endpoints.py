@@ -127,3 +127,24 @@ def test_booking_queues_one_confirmation_email(client, sample_reservation_data, 
     response = client.post("/api/v1/reservations/", json=sample_reservation_data)
     assert response.status_code == 200
     assert [name for name, _ in sent_tasks] == ["send_reservation_email"]
+
+
+def test_moving_onto_another_booking_returns_409(client, sample_reservation_data):
+    client.post("/api/v1/reservations/", json=sample_reservation_data)
+    other = {**sample_reservation_data, "check_in_date": future(60), "check_out_date": future(62)}
+    other_id = client.post("/api/v1/reservations/", json=other).json()["id"]
+
+    response = client.put(f"/api/v1/reservations/{other_id}", json={"check_in_date": future(32)})
+    assert response.status_code == 409
+
+
+def test_updating_an_unknown_reservation_returns_404(client):
+    response = client.put("/api/v1/reservations/999999", json={"check_in_date": future(30)})
+    assert response.status_code == 404
+
+
+def test_update_cannot_put_check_in_after_check_out(client, sample_reservation_data):
+    """Only one date is sent, so it must be checked against the saved one."""
+    reservation_id = client.post("/api/v1/reservations/", json=sample_reservation_data).json()["id"]
+    response = client.put(f"/api/v1/reservations/{reservation_id}", json={"check_in_date": future(50)})
+    assert response.status_code == 400
