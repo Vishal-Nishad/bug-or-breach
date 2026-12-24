@@ -43,7 +43,7 @@ def read_units(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     return db_units
 
 @router.post("/reservations/", response_model=schemas.ReservationResponse)
-async def create_reservation(
+def create_reservation(
     reservation: schemas.ReservationCreate,
     db: Session = Depends(get_db),
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key")
@@ -103,9 +103,16 @@ async def create_reservation(
             "reservation_id": db_reservation.id
         }
     }
+
+    # Give the database connection back before queueing and replying. FastAPI needs
+    # a free thread to build the reply. If finished requests hold every connection
+    # while every thread waits for one, the server stalls.
+    response = schemas.ReservationResponse.model_validate(db_reservation)
+    db.close()
+
     celery_app.send_task('send_reservation_email', args=[email_data])
 
-    return db_reservation
+    return response
 
 @router.get("/reservations/", response_model=List[schemas.ReservationResponse])
 def read_reservations(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
