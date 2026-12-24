@@ -52,3 +52,6 @@ bin/
 # Packet captures
 *.pcap
 *.pcapng
+
+# Private planning notes
+PROJECT_PLAN.md
