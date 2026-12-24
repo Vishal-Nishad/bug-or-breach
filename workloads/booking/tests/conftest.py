@@ -1,24 +1,46 @@
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 import os
+
+import pytest
+from sqlalchemy.engine import make_url
+
+# Point the app at test-only storage. This must run before anything from `app`
+# is imported, because the app reads these settings at import time.
+_test_url = os.getenv("TEST_DATABASE_URL")
+if not _test_url:
+    _app_url = make_url(os.getenv("DATABASE_URL", "postgresql://admin:admin@postgres:5432/reservations"))
+    _test_url = _app_url.set(database="reservations_test").render_as_string(hide_password=False)
+if "test" not in (make_url(_test_url).database or ""):
+    raise RuntimeError("Tests delete all data, so the database name must contain 'test'")
+os.environ["DATABASE_URL"] = _test_url
+os.environ["REDIS_DB"] = os.getenv("TEST_REDIS_DB", "15")
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import sessionmaker
+
+from app.database.database import Base, engine, get_db
 from app.main import app
-from app.database.database import Base, get_db
-from app.models import models
-from app.models.models import Guest, Unit, Reservation
-from datetime import datetime, timedelta
+from app.models.models import Guest, Unit
+from app.utils.cache import redis_client
+from app.worker import celery_app
+from tests.helpers import future
 
-# Use test database
-SQLALCHEMY_DATABASE_URL = "postgresql://admin:admin123@postgres:5432/reservations_test"
-
-# Create test engine
-engine = create_engine(SQLALCHEMY_DATABASE_URL)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-# Create test database tables
-Base.metadata.create_all(bind=engine)
+
+@pytest.fixture(autouse=True)
+def clean_redis():
+    redis_client.flushdb()
+    yield
+    redis_client.flushdb()
+
+
+@pytest.fixture(autouse=True)
+def sent_tasks(monkeypatch):
+    """Record email tasks instead of putting them in the real queue."""
+    tasks = []
+    monkeypatch.setattr(celery_app, "send_task", lambda name, args=None, **kw: tasks.append((name, args)))
+    return tasks
+
 
 @pytest.fixture(scope="session")
 def db_engine():
@@ -90,7 +112,6 @@ def sample_reservation_data(db_session, sample_guest_data, sample_unit_data):
     return {
         "guest_id": guest.id,
         "unit_id": unit.id,
-        "check_in_date": "2024-04-01",
-        "check_out_date": "2024-04-05",
-        "status": "pending"
-    } 
+        "check_in_date": future(30),
+        "check_out_date": future(34)
+    }

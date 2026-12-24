@@ -1,7 +1,7 @@
 import pytest
-from datetime import date
 from app.crud import crud
 from app.schemas import schemas
+from tests.helpers import future
 
 def test_create_guest(db_session, sample_guest_data):
     guest_data = schemas.GuestCreate(**sample_guest_data)
@@ -56,16 +56,16 @@ def test_update_reservation(db_session, sample_reservation_data):
     
     # Actualizamos la reserva
     update_data = schemas.ReservationUpdate(
-        check_in_date=date(2024, 4, 10),
-        check_out_date=date(2024, 4, 15)
+        check_in_date=future(40),
+        check_out_date=future(45)
     )
     updated_reservation = crud.update_reservation(
         db=db_session,
         reservation_id=reservation.id,
         reservation_update=update_data
     )
-    assert str(updated_reservation.check_in_date) == "2024-04-10"
-    assert str(updated_reservation.check_out_date) == "2024-04-15"
+    assert str(updated_reservation.check_in_date) == future(40)
+    assert str(updated_reservation.check_out_date) == future(45)
 
 def test_overlapping_reservation(db_session, sample_reservation_data):
     # Primero creamos una reserva
@@ -76,10 +76,10 @@ def test_overlapping_reservation(db_session, sample_reservation_data):
     overlapping_data = schemas.ReservationCreate(
         guest_id=sample_reservation_data["guest_id"],
         unit_id=sample_reservation_data["unit_id"],
-        check_in_date=date(2024, 4, 3),  # Se solapa con la reserva anterior (01-05)
-        check_out_date=date(2024, 4, 7)   # Se solapa con la reserva anterior (01-05)
+        check_in_date=future(32),
+        check_out_date=future(36)
     )
     
     with pytest.raises(ValueError) as exc_info:
         crud.create_reservation(db=db_session, reservation=overlapping_data)
-    assert "Unit is already reserved for these dates" in str(exc_info.value) 
+    assert "Unit is already reserved for these dates" in str(exc_info.value)
