@@ -52,9 +52,9 @@ def has_overlapping_reservation(db: Session, unit_id: int, check_in: date, check
     query = db.query(models.Reservation).filter(
         models.Reservation.unit_id == unit_id,
         models.Reservation.status == "active",
-        # Check for any overlap in the date ranges
-        models.Reservation.check_in_date <= check_out,
-        models.Reservation.check_out_date >= check_in
+        # Two stays overlap only if they share a night. The check-out day is free again.
+        models.Reservation.check_in_date < check_out,
+        models.Reservation.check_out_date > check_in
     )
     
     if exclude_reservation_id:

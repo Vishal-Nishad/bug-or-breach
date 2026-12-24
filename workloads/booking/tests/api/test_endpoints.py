@@ -148,3 +148,25 @@ def test_update_cannot_put_check_in_after_check_out(client, sample_reservation_d
     reservation_id = client.post("/api/v1/reservations/", json=sample_reservation_data).json()["id"]
     response = client.put(f"/api/v1/reservations/{reservation_id}", json={"check_in_date": future(50)})
     assert response.status_code == 400
+
+
+def test_guest_can_arrive_on_the_day_another_leaves(client, sample_reservation_data):
+    client.post("/api/v1/reservations/", json=sample_reservation_data)  # days 30 to 34
+    after = {**sample_reservation_data, "check_in_date": future(34), "check_out_date": future(36)}
+    before = {**sample_reservation_data, "check_in_date": future(28), "check_out_date": future(30)}
+    assert client.post("/api/v1/reservations/", json=after).status_code == 200
+    assert client.post("/api/v1/reservations/", json=before).status_code == 200
+
+
+def test_sharing_one_night_is_still_refused(client, sample_reservation_data):
+    client.post("/api/v1/reservations/", json=sample_reservation_data)  # last night is day 33
+    last_night = {**sample_reservation_data, "check_in_date": future(33), "check_out_date": future(34)}
+    assert client.post("/api/v1/reservations/", json=last_night).status_code == 409
+
+
+def test_moving_to_the_day_another_guest_leaves(client, sample_reservation_data):
+    client.post("/api/v1/reservations/", json=sample_reservation_data)
+    other = {**sample_reservation_data, "check_in_date": future(60), "check_out_date": future(62)}
+    other_id = client.post("/api/v1/reservations/", json=other).json()["id"]
+    response = client.put(f"/api/v1/reservations/{other_id}", json={"check_in_date": future(34)})
+    assert response.status_code == 200
