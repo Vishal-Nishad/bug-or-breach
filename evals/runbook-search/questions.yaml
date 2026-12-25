@@ -1,0 +1,193 @@
+# Questions to tune the search with. I wrote them, and I also wrote the runbooks, so the final score uses others:
+# see final-questions.yaml.
+#
+# right: every part that answers the question. An empty list means that no runbook covers it.
+# kind:  signs = what users or numbers show, exact = a name or an error text, how = what to do,
+#        apart = tell two problems apart, agent = as the agent asks, none = not covered
+
+# --- bad-release ---
+- question: only a few users get errors, for most people everything is fine
+  kind: signs
+  right: [bad-release.md#signs]
+- question: how do I send all users back to the old version
+  kind: how
+  right: [bad-release.md#repair]
+- question: when may the new version get users again
+  kind: how
+  right: [bad-release.md#after-the-repair]
+- question: v2 has 40% server errors and v1 has 0%
+  kind: agent
+  right: [bad-release.md#signs, bad-release.md#confirm]
+- question: both versions are slow, does a rollback help
+  kind: apart
+  right: [bad-release.md#easy-to-confuse-with, redis.md#easy-to-confuse-with, redis.md#repair]
+- question: v2 does not start, do users notice it
+  kind: signs
+  right: [bad-release.md#signs]
+
+# --- redis ---
+- question: v1 and v2 became slow at the same moment, but there are no errors
+  kind: agent
+  right: [redis.md#signs]
+- question: "CACHE ERROR Redis get failed failing open to Postgres"
+  kind: exact
+  right: [redis.md#confirm]
+- question: what does failing open mean in the booking log
+  kind: exact
+  right: [redis.md#confirm]
+- question: the cache is not running, start it again
+  kind: how
+  right: [redis.md#repair]
+- question: did we lose bookings while the cache was away
+  kind: how
+  right: [redis.md#after-the-repair]
+
+# --- postgres-down ---
+- question: nothing works, every page shows an error
+  kind: signs
+  right: [postgres-down.md#signs, gateway.md#signs]
+- question: could not translate host name "postgres" to address
+  kind: exact
+  right: [postgres-down.md#confirm]
+- question: bring the database back without losing data
+  kind: how
+  right: [postgres-down.md#repair]
+- question: are the bookings still there after the database crashed
+  kind: how
+  right: [postgres-down.md#after-the-repair]
+
+# --- postgres-connections ---
+- question: "FATAL: sorry, too many clients already"
+  kind: exact
+  right: [postgres-connections.md#confirm]
+- question: "QueuePool limit of size 5 overflow 10 reached, connection timed out"
+  kind: exact
+  right: [postgres-connections.md#easy-to-confuse-with, postgres-locks.md#confirm]
+- question: which program uses all the database connections
+  kind: how
+  right: [postgres-connections.md#confirm]
+- question: should I raise max_connections
+  kind: how
+  right: [postgres-connections.md#repair]
+- question: Postgres answers but the number of used connections is missing
+  kind: agent
+  right: [postgres-connections.md#confirm]
+
+# --- postgres-locks ---
+- question: booking never finishes, but looking at the rooms works
+  kind: signs
+  right: [postgres-locks.md#signs]
+- question: pg_blocking_pids
+  kind: exact
+  right: [postgres-locks.md#confirm]
+- question: 22 sessions are waiting for a lock and the longest transaction is 94 seconds old
+  kind: agent
+  right: [postgres-locks.md#confirm, postgres-locks.md#signs]
+- question: stop the transaction that everybody waits for
+  kind: how
+  right: [postgres-locks.md#repair]
+- question: no live upstreams while connecting to upstream
+  kind: exact
+  right: [postgres-locks.md#confirm, postgres-locks.md#signs, gateway.md#confirm]
+- question: users see 502 everywhere, but v1 and v2 have 0% errors
+  kind: apart
+  right: [postgres-locks.md#signs, postgres-locks.md#easy-to-confuse-with, gateway.md#signs, gateway.md#easy-to-confuse-with]
+
+# --- rabbitmq ---
+- question: a guest got an error, tried again and was told that the room is taken
+  kind: signs
+  right: [rabbitmq.md#signs]
+- question: "kombu.exceptions.OperationalError: Name or service not known"
+  kind: exact
+  right: [rabbitmq.md#confirm]
+- question: confirmation mails do not arrive
+  kind: signs
+  right: [rabbitmq.md#signs]
+- question: 78 messages are waiting and there are 0 consumers
+  kind: agent
+  right: [rabbitmq.md#confirm]
+- question: the worker log says succeeded, but the guest got no email
+  kind: signs
+  right: [rabbitmq.md#signs, rabbitmq.md#confirm, rabbitmq.md#after-the-repair]
+- question: what happens to the mails of bookings that were made during the outage
+  kind: how
+  right: [rabbitmq.md#after-the-repair]
+
+# --- traffic-spike ---
+- question: ten times more requests than an hour ago and everything gets slower
+  kind: signs
+  right: [traffic-spike.md#signs]
+- question: is it one client or many real users
+  kind: apart
+  right: [traffic-spike.md#confirm, traffic-spike.md#easy-to-confuse-with]
+- question: slow down a client that sends too much
+  kind: how
+  right: [traffic-spike.md#repair]
+- question: v1 is slow and v2 is fast, but nothing was released
+  kind: signs
+  right: [traffic-spike.md#signs, traffic-spike.md#easy-to-confuse-with, bad-release.md#easy-to-confuse-with]
+- question: the rush is over, but still no page answers
+  kind: signs
+  right: [traffic-spike.md#after-the-repair, postgres-locks.md#signs]
+
+# --- gateway ---
+- question: HTTP 429
+  kind: exact
+  right: [gateway.md#signs, gateway.md#confirm]
+- question: the browser says that the connection is not private
+  kind: signs
+  right: [gateway.md#signs]
+- question: make a new certificate
+  kind: how
+  right: [gateway.md#repair]
+
+# --- monitoring-gaps ---
+- question: the numbers are empty, does that mean that all is well
+  kind: signs
+  right: [monitoring-gaps.md#signs, monitoring-gaps.md#easy-to-confuse-with]
+- question: no log lines arrive from any service
+  kind: agent
+  right: [monitoring-gaps.md#signs, monitoring-gaps.md#confirm]
+- question: do the missing log lines come back later
+  kind: how
+  right: [monitoring-gaps.md#after-the-repair]
+- question: a target in Prometheus is down
+  kind: exact
+  right: [monitoring-gaps.md#confirm]
+
+# --- false-alarm ---
+- question: users complain, but every number is normal
+  kind: signs
+  right: [false-alarm.md#signs]
+- question: many answers are 409, is booking broken
+  kind: apart
+  right: [false-alarm.md#easy-to-confuse-with, false-alarm.md#signs, false-alarm.md#confirm]
+- question: the errors stopped some minutes ago without any repair
+  kind: signs
+  right: [false-alarm.md#signs, false-alarm.md#confirm, false-alarm.md#after-the-repair]
+
+# --- not covered by any runbook ---
+- question: a Kafka consumer is far behind
+  kind: none
+  right: []
+- question: the disk of the server is full
+  kind: none
+  right: []
+- question: how do I add a new hotel room
+  kind: none
+  right: []
+- question: the payment provider refuses credit cards
+  kind: none
+  right: []
+- question: a Kubernetes pod is in CrashLoopBackOff
+  kind: none
+  right: []
+- question: a user forgot the password
+  kind: none
+  right: []
+- question: one account reads the data of thousands of guests
+  kind: none
+  right: []
+- question: packets get lost between Nginx and the app
+  kind: none
+  right: []

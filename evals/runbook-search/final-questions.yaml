@@ -1,0 +1,149 @@
+# The final test of the search. Do not tune with these questions: then they would prove nothing any more.
+#
+# gpt-oss-120b wrote them on 25 December 2026 in one request. It saw a short description of the system and the titles of
+# the ten runbooks, but not the runbooks and not my own questions. For each runbook it wrote four questions:
+#   support = after a call from a guest, engineer = to find the cause, repair = to repair it, agent = only measurements.
+# I changed no word. So some ask about things that this system does not have, such as pods.
+#
+# right: every part that answers the question. I chose them by reading the runbooks, before the first search.
+# An empty list means that no runbook covers it.
+
+# --- bad-release ---
+- question: "The site feels really slow and sometimes doesn't load, can you check what's happening?"
+  kind: support
+  right: [bad-release.md#signs, redis.md#signs, traffic-spike.md#signs]
+- question: "Are the response times for v2 API endpoints significantly higher than v1, and are there any error rates increasing?"
+  kind: engineer
+  right: [bad-release.md#signs, bad-release.md#confirm]
+- question: "Can we roll back the v2 deployment or throttle its traffic to see if performance improves?"
+  kind: repair
+  right: [bad-release.md#repair]
+- question: "v2 request latency avg 3.2 s (vs v1 0.8 s), error rate 4.5 %, CPU 92 % on app pods."
+  kind: agent
+  right: [bad-release.md#signs, bad-release.md#confirm]
+
+# --- false-alarm ---
+- question: "Guests say the site is acting weird, but I don’t see any spikes – can you look into it?"
+  kind: support
+  right: [false-alarm.md#signs, false-alarm.md#confirm]
+- question: "Do we have any recent alerts or anomalies in logs that could explain user complaints despite normal metrics?"
+  kind: engineer
+  right: [false-alarm.md#signs, false-alarm.md#confirm]
+- question: "Please verify that the feature flag for the new UI is correctly set and clear any stale caches."
+  kind: repair
+  right: []
+- question: "CPU 45 %, request rate 120 rps, error rate 0 %, latency avg 0.9 s; no alerts triggered."
+  kind: agent
+  right: [false-alarm.md#signs, false-alarm.md#confirm]
+
+# --- gateway ---
+- question: "I’m getting a 502/504 error or a certificate warning when trying to book a room."
+  kind: support
+  right: [gateway.md#signs, gateway.md#confirm]
+- question: "Are Nginx upstream health checks failing, and are TLS certificates still valid and not expired?"
+  kind: engineer
+  right: [gateway.md#confirm]
+- question: "Reload Nginx configuration and restart the affected upstream services."
+  kind: repair
+  right: [gateway.md#repair]
+- question: "Nginx 502 count 57/min, 504 count 12/min, 429 count 3/min, TLS handshake failures 4/min."
+  kind: agent
+  right: [gateway.md#signs, gateway.md#confirm]
+
+# --- monitoring-gaps ---
+- question: "Our monitoring dashboard is blank – I can’t see any metrics or logs."
+  kind: support
+  right: [monitoring-gaps.md#signs, monitoring-gaps.md#confirm]
+- question: "Is Prometheus able to scrape targets and is Loki receiving log streams from all pods?"
+  kind: engineer
+  right: [monitoring-gaps.md#confirm]
+- question: "Restart Prometheus and Loki services and verify their scrape and push configurations."
+  kind: repair
+  right: [monitoring-gaps.md#repair]
+- question: "Prometheus scrape errors 0, last scraped 0 s ago; Loki ingestion 0 entries/min."
+  kind: agent
+  right: [monitoring-gaps.md#signs, monitoring-gaps.md#confirm, monitoring-gaps.md#easy-to-confuse-with]
+
+# --- postgres-connections ---
+- question: "Customers are getting messages that the system can’t connect to the database."
+  kind: support
+  right: [postgres-connections.md#signs, postgres-connections.md#confirm, postgres-down.md#signs, postgres-down.md#confirm]
+- question: "What is the current number of active PostgreSQL connections and the max connections setting?"
+  kind: engineer
+  right: [postgres-connections.md#confirm]
+- question: "Terminate idle connections and increase max_connections if needed."
+  kind: repair
+  right: [postgres-connections.md#repair]
+- question: "Postgres connections: 500/500 (max), 95 % utilization, waiters 23."
+  kind: agent
+  right: [postgres-connections.md#signs, postgres-connections.md#confirm]
+
+# --- postgres-down ---
+- question: "The booking page says the database is down – can you fix it?"
+  kind: support
+  right: [postgres-down.md#signs, postgres-down.md#confirm, postgres-down.md#repair]
+- question: "Is the PostgreSQL service process running and are its listening ports open?"
+  kind: engineer
+  right: [postgres-down.md#confirm]
+- question: "Start the PostgreSQL service and check recovery logs for any startup errors."
+  kind: repair
+  right: [postgres-down.md#repair]
+- question: "Postgres service not running; port 5432 not listening; last restart 2 h ago."
+  kind: agent
+  right: [postgres-down.md#signs, postgres-down.md#confirm]
+
+# --- postgres-locks ---
+- question: "Bookings are hanging forever; I think something is stuck."
+  kind: support
+  right: [postgres-locks.md#signs, postgres-locks.md#confirm]
+- question: "Are there any long‑running transactions or lock waits in PostgreSQL right now?"
+  kind: engineer
+  right: [postgres-locks.md#confirm]
+- question: "Identify and terminate the blocking transaction or restart the DB if needed."
+  kind: repair
+  right: [postgres-locks.md#confirm, postgres-locks.md#repair]
+- question: "Postgres lock wait count 12, longest wait 34 s, blocking PID 3421."
+  kind: agent
+  right: [postgres-locks.md#signs, postgres-locks.md#confirm]
+
+# --- rabbitmq ---
+- question: "Customers aren’t getting confirmation emails after booking."
+  kind: support
+  right: [rabbitmq.md#signs, rabbitmq.md#confirm]
+- question: "Is RabbitMQ reachable and are there any unacknowledged messages in the email queue?"
+  kind: engineer
+  right: [rabbitmq.md#confirm]
+- question: "Restart the RabbitMQ broker and the email worker process."
+  kind: repair
+  right: [rabbitmq.md#repair]
+- question: "RabbitMQ node down; queue email_queue depth 0, consumer count 0."
+  kind: agent
+  right: [rabbitmq.md#signs, rabbitmq.md#confirm]
+
+# --- redis ---
+- question: "The site sometimes shows old data or fails to load rooms."
+  kind: support
+  right: [redis.md#signs]
+- question: "Are Redis ping latencies high or are there connection errors from the app?"
+  kind: engineer
+  right: [redis.md#confirm]
+- question: "Flush the Redis cache and restart the Redis service."
+  kind: repair
+  right: [redis.md#repair]
+- question: "Redis latency avg 210 ms, error rate 3 %, connected clients 112."
+  kind: agent
+  right: [redis.md#signs, redis.md#confirm]
+
+# --- traffic-spike ---
+- question: "We’re seeing a huge surge in traffic – the site feels overloaded."
+  kind: support
+  right: [traffic-spike.md#signs, traffic-spike.md#confirm]
+- question: "What is the current request per second rate and are any resources (CPU, RAM) saturated?"
+  kind: engineer
+  right: [traffic-spike.md#confirm]
+- question: "Scale out the app pods and increase Nginx worker connections."
+  kind: repair
+  right: [traffic-spike.md#repair]
+- question: "Incoming requests 4,800 rps (↑ 250 %); CPU 88 % on app nodes, memory 78 %."
+  kind: agent
+  right: [traffic-spike.md#signs, traffic-spike.md#confirm]

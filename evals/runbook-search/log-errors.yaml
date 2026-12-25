@@ -1,0 +1,126 @@
+# Every different error that the booking app logged while I broke the system on 24 and 25 December 2026, as the agent
+# sees it. When the agent finds an error in the logs, its code searches the runbooks with exactly this text.
+#
+# kind is the fault that causes the error, so it is known and not guessed. right has the parts that explain the error.
+# I wrote the runbooks after the same faults, so this shows that the search with an error text works. It is not an
+# independent test like final-questions.yaml.
+
+# --- redis ---
+- question: "Connection to Redis lost: Retry (0/20) now."
+  kind: redis
+  right: [redis.md#signs, redis.md#confirm]
+- question: "Connection to Redis lost: Retry (7/20) in 1.00 second."
+  kind: redis
+  right: [redis.md#signs, redis.md#confirm]
+- question: "[CACHE ERROR] Redis cache invalidation failed: Error -2 connecting to redis:6379. Name or service not known."
+  kind: redis
+  right: [redis.md#signs, redis.md#confirm]
+- question: "[CACHE ERROR] Redis cache invalidation failed: Error 111 connecting to redis:6379. Connection refused."
+  kind: redis
+  right: [redis.md#signs, redis.md#confirm]
+- question: "[CACHE ERROR] Redis cache invalidation failed: Timeout reading from socket"
+  kind: redis
+  right: [redis.md#signs, redis.md#confirm]
+- question: "[CACHE ERROR] Redis get failed (failing open to Postgres): Error -2 connecting to redis:6379. Name or service not known."
+  kind: redis
+  right: [redis.md#signs, redis.md#confirm]
+- question: "[CACHE ERROR] Redis get failed (failing open to Postgres): Error 111 connecting to redis:6379. Connection refused."
+  kind: redis
+  right: [redis.md#signs, redis.md#confirm]
+- question: "[CACHE ERROR] Redis get failed (failing open to Postgres): Timeout reading from socket"
+  kind: redis
+  right: [redis.md#signs, redis.md#confirm]
+- question: "[CACHE ERROR] Redis set failed: Error -2 connecting to redis:6379. Name or service not known."
+  kind: redis
+  right: [redis.md#signs, redis.md#confirm]
+- question: "[CACHE ERROR] Redis set failed: Error 111 connecting to redis:6379. Connection refused."
+  kind: redis
+  right: [redis.md#signs, redis.md#confirm]
+- question: "[CACHE ERROR] Redis set failed: Redis is loading the dataset in memory"
+  kind: redis
+  right: [redis.md#signs, redis.md#confirm]
+- question: "[CACHE ERROR] Redis set failed: Timeout reading from socket"
+  kind: redis
+  right: [redis.md#signs, redis.md#confirm]
+
+# --- lock ---
+# On 25 December the app was changed. Before that a rush caused these errors too. Now only a lock in Postgres does.
+- question: "request crashed | GET /api/v1/guests/ 500 | sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00 (Background on this error at: https://sqlalche.me/e/20/3o7r)"
+  kind: lock
+  right: [postgres-locks.md#confirm, postgres-connections.md#easy-to-confuse-with]
+- question: "request crashed | GET /api/v1/reservations/ 500 | sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00 (Background on this error at: https://sqlalche.me/e/20/3o7r)"
+  kind: lock
+  right: [postgres-locks.md#confirm, postgres-connections.md#easy-to-confuse-with]
+- question: "request crashed | GET /api/v1/units/ 500 | sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00 (Background on this error at: https://sqlalche.me/e/20/3o7r)"
+  kind: lock
+  right: [postgres-locks.md#confirm, postgres-connections.md#easy-to-confuse-with]
+- question: "request crashed | POST /api/v1/reservations/ 500 | sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00 (Background on this error at: https://sqlalche.me/e/20/3o7r)"
+  kind: lock
+  right: [postgres-locks.md#confirm, postgres-connections.md#easy-to-confuse-with]
+
+# --- rabbitmq ---
+- question: "request crashed | POST /api/v1/reservations/ 500 | kombu.exceptions.OperationalError: [Errno -2] Name or service not known"
+  kind: rabbitmq
+  right: [rabbitmq.md#signs, rabbitmq.md#confirm]
+- question: "request crashed | POST /api/v1/reservations/ 500 | kombu.exceptions.OperationalError: [Errno -3] Temporary failure in name resolution"
+  kind: rabbitmq
+  right: [rabbitmq.md#signs, rabbitmq.md#confirm]
+- question: "request crashed | POST /api/v1/reservations/ 500 | kombu.exceptions.OperationalError: [Errno 111] Connection refused"
+  kind: rabbitmq
+  right: [rabbitmq.md#signs, rabbitmq.md#confirm]
+- question: "request crashed | POST /api/v1/reservations/ 500 | kombu.exceptions.OperationalError: timed out"
+  kind: rabbitmq
+  right: [rabbitmq.md#signs, rabbitmq.md#confirm]
+
+# --- connections ---
+- question: "request crashed | GET /api/v1/guests/ 500 | sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) connection to server at \"postgres\" (172.22.0.12), port 5432 failed: FATAL:  sorry, too many clients already"
+  kind: connections
+  right: [postgres-connections.md#signs, postgres-connections.md#confirm, postgres-down.md#easy-to-confuse-with]
+- question: "request crashed | GET /api/v1/reservations/ 500 | sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) connection to server at \"postgres\" (172.22.0.12), port 5432 failed: FATAL:  sorry, too many clients already"
+  kind: connections
+  right: [postgres-connections.md#signs, postgres-connections.md#confirm, postgres-down.md#easy-to-confuse-with]
+- question: "request crashed | GET /api/v1/units/ 500 | sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) connection to server at \"postgres\" (172.22.0.12), port 5432 failed: FATAL:  sorry, too many clients already"
+  kind: connections
+  right: [postgres-connections.md#signs, postgres-connections.md#confirm, postgres-down.md#easy-to-confuse-with]
+- question: "request crashed | POST /api/v1/reservations/ 500 | sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) connection to server at \"postgres\" (172.22.0.12), port 5432 failed: FATAL:  sorry, too many clients already"
+  kind: connections
+  right: [postgres-connections.md#signs, postgres-connections.md#confirm, postgres-down.md#easy-to-confuse-with]
+
+# --- postgres ---
+- question: "request crashed | GET /api/v1/guests/ 500 | sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) connection to server at \"postgres\" (172.22.0.12), port 5432 failed: FATAL:  the database system is starting up"
+  kind: postgres
+  right: [postgres-down.md#signs, postgres-down.md#confirm]
+- question: "request crashed | GET /api/v1/guests/ 500 | sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) connection to server at \"postgres\" (172.22.0.12), port 5432 failed: No route to host"
+  kind: postgres
+  right: [postgres-down.md#signs, postgres-down.md#confirm]
+- question: "request crashed | GET /api/v1/guests/ 500 | sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) could not translate host name \"postgres\" to address: Name or service not known"
+  kind: postgres
+  right: [postgres-down.md#signs, postgres-down.md#confirm]
+- question: "request crashed | GET /api/v1/reservations/ 500 | sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) could not translate host name \"postgres\" to address: Name or service not known"
+  kind: postgres
+  right: [postgres-down.md#signs, postgres-down.md#confirm]
+- question: "request crashed | GET /api/v1/units/ 500 | sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) connection to server at \"postgres\" (172.22.0.12), port 5432 failed: Connection refused"
+  kind: postgres
+  right: [postgres-down.md#signs, postgres-down.md#confirm]
+- question: "request crashed | GET /api/v1/units/ 500 | sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) could not translate host name \"postgres\" to address: Name or service not known"
+  kind: postgres
+  right: [postgres-down.md#signs, postgres-down.md#confirm]
+- question: "request crashed | POST /api/v1/reservations/ 500 | sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) connection to server at \"postgres\" (172.22.0.12), port 5432 failed: Connection refused"
+  kind: postgres
+  right: [postgres-down.md#signs, postgres-down.md#confirm]
+- question: "request crashed | POST /api/v1/reservations/ 500 | sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) could not translate host name \"postgres\" to address: Name or service not known"
+  kind: postgres
+  right: [postgres-down.md#signs, postgres-down.md#confirm]
+
+# --- release ---
+- question: "request crashed | GET /api/v1/reservations/ 500 | AttributeError: 'Reservation' object has no attribute 'checkin'"
+  kind: release
+  right: [bad-release.md#signs, bad-release.md#confirm]
+
+# --- no runbook is about these ---
+- question: "request crashed | POST /api/v1/guests/ 500 | sqlalchemy.exc.IntegrityError: (psycopg2.errors.UniqueViolation) duplicate key value violates unique constraint \"ix_guests_email\""
+  kind: none
+  right: []
+- question: "request crashed | POST /api/v1/units/ 500 | sqlalchemy.exc.IntegrityError: (psycopg2.errors.UniqueViolation) duplicate key value violates unique constraint \"ix_units_name\""
+  kind: none
+  right: []
