@@ -1,0 +1,11 @@
+fastapi==0.162.5
+httpx==0.28.1
+jsonschema==4.25.1
+opentelemetry-exporter-otlp-proto-http==1.46.2
+opentelemetry-instrumentation-fastapi==0.67b2
+opentelemetry-instrumentation-httpx==0.67b2
+opentelemetry-sdk==1.46.2
+psycopg[binary,pool]==3.3.11
+pytest==8.4.2
+pyyaml==6.0.3
+uvicorn==0.54.0
