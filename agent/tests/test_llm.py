@@ -104,9 +104,16 @@ def test_gives_up_after_the_last_attempt(make):
     assert len(llm.sent) == 4 and len(llm.waits) == 3
 
 
-def test_asks_again_when_the_model_writes_a_broken_tool_call(make):
-    llm = make(httpx.Response(400, json={"error": {"code": "tool_use_failed"}}), ok())
+@pytest.mark.parametrize("code", ["tool_use_failed", "json_validate_failed", "output_parse_failed"])
+def test_asks_again_when_the_model_writes_broken_output(make, code):
+    llm = make(httpx.Response(400, json={"error": {"code": code}}), ok())
     assert llm.chat(ASK).content == "done"
+
+
+def test_the_reason_is_named_when_every_answer_was_broken(make):
+    llm = make(*[httpx.Response(400, json={"error": {"code": "tool_use_failed"}})] * 4)
+    with pytest.raises(LLMUnavailable, match="HTTP 400 tool_use_failed"):
+        llm.chat(ASK)
 
 
 @pytest.mark.parametrize("status", [400, 401, 413])
