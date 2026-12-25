@@ -1,0 +1,122 @@
+openapi: 3.1.0
+info:
+  title: Canary controller
+  version: 1.0.0
+  description: >
+    Moves traffic between booking v1 and v2. Reading is open inside our own network.
+    Changing needs a token that only the approval service holds.
+paths:
+  /v1/canary:
+    get:
+      summary: Current split, last change, and the advice of the simple rule
+      responses:
+        "200":
+          description: Current state
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Status"
+                  - type: object
+                    required: [rule]
+                    properties:
+                      rule: { $ref: "#/components/schemas/Rule" }
+  /v1/canary/weight:
+    post:
+      summary: Set the share of traffic for v2
+      security: [{ token: [] }]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/Approval"
+                - type: object
+                  required: [v2_percent]
+                  properties:
+                    v2_percent: { type: integer, enum: [0, 10, 25, 50, 100] }
+      responses: &changeResponses
+        "200": { description: "Active in Nginx. A repeated key gives the first answer again, with the header Idempotent-Replay: true", content: { application/json: { schema: { $ref: "#/components/schemas/Status" } } } }
+        "400": { description: The body or the Idempotency-Key is missing or not valid }
+        "401": { description: The token is missing or wrong }
+        "409": { description: The split changed since it was read, or this proposal was already carried out }
+        "422": { description: A value is not allowed, or the key was used for a different request }
+        "500": { description: "Nginx does not answer at all, or the change could not be saved. Check Nginx by hand" }
+        "502": { description: Nginx did not take the new split. The old split was restored }
+  /v1/canary/rollback:
+    post:
+      summary: Send all traffic to v1
+      security: [{ token: [] }]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Approval" }
+      responses: *changeResponses
+  /v1/deployments:
+    get:
+      summary: Version starts and traffic changes, newest first
+      parameters:
+        - { name: minutes, in: query, schema: { type: integer, minimum: 1, maximum: 1440, default: 60 } }
+      responses:
+        "200":
+          description: Changes in this period
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [minutes, v2_percent, events]
+                properties:
+                  minutes: { type: integer }
+                  v2_percent: { type: integer }
+                  events: { type: array, items: { $ref: "#/components/schemas/Event" } }
+components:
+  securitySchemes:
+    token: { type: http, scheme: bearer }
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Use one key for each decision, and the same key for a retry. Kept for 24 hours.
+      schema: { type: string, maxLength: 100 }
+  schemas:
+    Approval:
+      type: object
+      required: [expected_version, proposal_id, approved_by]
+      properties:
+        expected_version: { type: integer, description: The version that the decision was based on }
+        proposal_id: { type: string, maxLength: 100 }
+        approved_by: { type: string, maxLength: 100 }
+    Status:
+      type: object
+      required: [v2_percent, version, last_change]
+      properties:
+        v2_percent: { type: integer }
+        version: { type: integer, description: Goes up by 1 with each traffic change }
+        last_change: { oneOf: [{ $ref: "#/components/schemas/Event" }, { type: "null" }] }
+    Event:
+      type: object
+      required: [at, type]
+      properties:
+        at: { type: string, format: date-time }
+        type: { type: string, enum: [traffic, start] }
+        version: { type: string, enum: [v1, v2], description: Only for a start }
+        from_percent: { type: integer }
+        to_percent: { type: integer }
+        by: { type: string, enum: [human, automatic rule] }
+        approved_by: { type: string }
+        proposal_id: { type: string }
+        reason: { type: string }
+    Rule:
+      type: object
+      required: [mode, failing_checks_in_a_row, advises_rollback]
+      properties:
+        mode: { type: string, enum: [auto, advisory] }
+        failing_checks_in_a_row: { type: integer }
+        advises_rollback: { type: boolean }
+        reason: { type: string }
+        problem: { type: string, description: Why the rule cannot judge right now }

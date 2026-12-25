@@ -1,0 +1,45 @@
+{
+  "type": "object",
+  "properties": {
+    "root_cause": {
+      "type": "string",
+      "enum": ["bad_release", "dependency", "event_pipeline", "network", "traffic", "attack", "no_fault", "unknown"]
+    },
+    "component": {
+      "type": "string",
+      "enum": ["booking-v1", "booking-v2", "nginx", "postgres", "redis", "rabbitmq", "none"],
+      "description": "The part that must be fixed, not the part where users notice the problem"
+    },
+    "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "The evidence_id of a tool result, such as ev_1"},
+          "claim": {"type": "string", "description": "One fact that this tool result shows"}
+        },
+        "required": ["id", "claim"],
+        "additionalProperties": false
+      }
+    },
+    "ruled_out": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "cause": {"type": "string"},
+          "evidence_id": {"type": "string"}
+        },
+        "required": ["cause", "evidence_id"],
+        "additionalProperties": false
+      }
+    },
+    "action": {
+      "type": "string",
+      "enum": ["rollback", "reduce_canary", "fix_dependency", "rate_limit", "limit_logins", "suspend_account", "block_destination", "none", "escalate"]
+    }
+  },
+  "required": ["root_cause", "component", "confidence", "evidence", "ruled_out", "action"],
+  "additionalProperties": false
+}

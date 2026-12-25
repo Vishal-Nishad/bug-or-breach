@@ -1,0 +1,159 @@
+openapi: 3.1.0
+info:
+  title: Approval service
+  version: 1.0.0
+  description: >
+    Shows proposals to a person, and carries out the approved ones through the canary controller.
+    The agent has its own token. It can create proposals and read them, and it can never decide.
+paths:
+  /v1/proposals:
+    post:
+      summary: Send a proposal. Sending the same one again changes nothing
+      security: [{ agentToken: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewProposal" } } } }
+      responses:
+        "200": { description: This proposal was already sent, content: { application/json: { schema: { $ref: "#/components/schemas/Proposal" } } } }
+        "201": { description: Waiting for a person, content: { application/json: { schema: { $ref: "#/components/schemas/Proposal" } } } }
+        "401": { description: The token is missing or wrong }
+        "409": { description: "The ID was used for a different proposal, or v2 gets no traffic already" }
+        "413": { description: Too large }
+        "422": { description: "The format is wrong, the action cannot be approved, or a claim has no evidence" }
+        "503": { description: "The controller did not say which split is active, so the effect is not known" }
+    get:
+      summary: The newest proposals
+      security: [{ session: [] }]
+      responses:
+        "200": { description: Newest first, at most 50, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Proposal" } } } } }
+        "401": { description: Not logged in }
+  /v1/proposals/{proposal_id}:
+    get:
+      summary: One proposal with its history
+      security: [{ session: [] }, { agentToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/ProposalId" }]
+      responses:
+        "200": { description: Found, content: { application/json: { schema: { $ref: "#/components/schemas/Proposal" } } } }
+        "401": { description: Not logged in }
+        "404": { description: Not found }
+  /v1/proposals/{proposal_id}/report:
+    post:
+      summary: The agent says whether an approved action helped. Sending the same one again changes nothing
+      security: [{ agentToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/ProposalId" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Report" } } } }
+      responses:
+        "200": { description: Saved, content: { application/json: { schema: { $ref: "#/components/schemas/Proposal" } } } }
+        "401": { description: The token is missing or wrong }
+        "409": { description: "The action was not approved, or there is a different report already" }
+  /v1/proposals/{proposal_id}/decision:
+    post:
+      summary: Approve or refuse. Only a logged-in person can do this
+      security: [{ session: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/ProposalId" }
+        - { $ref: "#/components/parameters/CsrfToken" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approve, refuse] }
+                reason: { type: string, maxLength: 500 }
+      responses:
+        "200": { description: "Decided. The status says what happened", content: { application/json: { schema: { $ref: "#/components/schemas/Proposal" } } } }
+        "401": { description: Not logged in }
+        "403": { description: The CSRF token is missing or wrong }
+        "404": { description: Not found }
+        "409": { description: Somebody else decided first, or the proposal expired }
+  /v1/session:
+    post:
+      summary: Log in
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name, password], properties: { name: { type: string }, password: { type: string } } } } }
+      responses:
+        "200": { description: Logged in. Sets a cookie, content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
+        "401": { description: Wrong name or password }
+        "429": { description: Too many wrong passwords. Wait one minute }
+    get:
+      summary: Who is logged in
+      security: [{ session: [] }]
+      responses:
+        "200": { description: Logged in, content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
+        "401": { description: Not logged in }
+    delete:
+      summary: Log out
+      security: [{ session: [] }]
+      parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
+      responses:
+        "204": { description: Logged out }
+        "401": { description: Not logged in }
+        "403": { description: The CSRF token is missing or wrong }
+components:
+  securitySchemes:
+    agentToken: { type: http, scheme: bearer }
+    session: { type: apiKey, in: cookie, name: approval_session }
+  parameters:
+    ProposalId: { name: proposal_id, in: path, required: true, schema: { type: string, format: uuid } }
+    CsrfToken: { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+  schemas:
+    Session:
+      type: object
+      required: [name, csrf_token]
+      properties: { name: { type: string }, csrf_token: { type: string } }
+    Evidence:
+      type: object
+      required: [id, tool, arguments, result]
+      properties:
+        id: { type: string }
+        tool: { type: string }
+        arguments: { type: object }
+        result: { type: object, description: What the tool really answered. A person can compare it with the claim }
+    Report:
+      type: object
+      additionalProperties: false
+      required: [outcome, text]
+      properties:
+        outcome: { type: string, enum: [recovered, not_recovered, not_measured] }
+        text: { type: string, maxLength: 1000, description: The numbers that show it }
+    NewProposal:
+      type: object
+      additionalProperties: false
+      required: [proposal_id, alert, diagnosis, evidence]
+      properties:
+        proposal_id: { type: string, format: uuid }
+        alert: { type: string, maxLength: 500 }
+        diagnosis: { $ref: "diagnosis.schema.json" }
+        evidence: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/Evidence" } }
+    Proposal:
+      type: object
+      required: [proposal_id, status, alert, diagnosis, evidence, effect, created_at, expires_at, history]
+      properties:
+        proposal_id: { type: string, format: uuid }
+        status:
+          type: string
+          description: >
+            waiting: for a person. refused, expired: nothing was done. by_hand: approved, and a person does the repair.
+            acting: approved, and the controller has not answered yet. done: carried out. failed: the controller refused,
+            and nothing changed. outdated: the traffic split changed since the proposal. not_known: no answer after
+            several tries, so a person must look.
+          enum: [waiting, refused, expired, by_hand, acting, done, failed, outdated, not_known]
+        alert: { type: string }
+        diagnosis: { $ref: "diagnosis.schema.json" }
+        evidence: { type: array, items: { $ref: "#/components/schemas/Evidence" } }
+        effect: { type: string, description: What approving does, in words }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        decided_by: { type: [string, "null"] }
+        decided_at: { type: [string, "null"], format: date-time }
+        reason: { type: [string, "null"] }
+        result: { type: [string, "null"] }
+        finished_at: { type: [string, "null"], format: date-time }
+        report:
+          description: What the agent measured after the action. null while it has not finished looking
+          oneOf: [{ $ref: "#/components/schemas/Report" }, { type: "null" }]
+        history:
+          type: array
+          items: { type: object, properties: { at: { type: string, format: date-time }, status: { type: string }, by: { type: string }, note: { type: [string, "null"] } } }
