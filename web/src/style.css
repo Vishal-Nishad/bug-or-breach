@@ -1,0 +1,67 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f6f7f4, #14181a);
+  --card: light-dark(#ffffff, #1c2225);
+  --ink: light-dark(#1b2226, #e6ebe8);
+  --quiet: light-dark(#5c6a70, #97a5a8);
+  --line: light-dark(#d9dedb, #30393d);
+  --act: light-dark(#0b6e5f, #46b9a4);
+  --on-act: light-dark(#ffffff, #08201c);
+  --bad: light-dark(#b3261e, #ff8f85);
+  --bad-back: light-dark(#fdeceA, #3b2020);
+  --wait: light-dark(#8a5a00, #f0bd5c);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+h1 { font-size: 1.6rem; line-height: 1.2; margin: 0.25rem 0 0.5rem; text-wrap: balance; }
+h1::first-letter { text-transform: uppercase; }
+h2 { font-size: 1.05rem; margin: 2rem 0 0.25rem; }
+p { margin: 0 0 0.75rem; max-width: 68ch; }
+.quiet { color: var(--quiet); font-size: 0.9rem; }
+button, input { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 6px; background: var(--card); padding: 0.5rem 0.9rem; }
+button { cursor: pointer; }
+button:disabled { opacity: 0.6; cursor: default; }
+:focus-visible { outline: 3px solid var(--act); outline-offset: 2px; }
+.approve { background: var(--act); border-color: var(--act); color: var(--on-act); font-weight: 600; }
+label { display: block; margin: 0.75rem 0; font-size: 0.9rem; }
+label input { display: block; width: 100%; margin-top: 0.25rem; }
+[role="alert"] { color: var(--bad); background: var(--bad-back); padding: 0.5rem 0.9rem; border-radius: 6px; margin: 0.75rem 0; }
+
+.login { max-width: 22rem; margin: 15vh auto 0; padding: 0 1rem; }
+header { display: flex; align-items: center; gap: 1rem; padding: 0.6rem 1.25rem; border-bottom: 1px solid var(--line); }
+header strong { margin-right: auto; }
+header button { padding: 0.25rem 0.7rem; }
+main { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 2rem; padding: 1.25rem; max-width: 72rem; margin: 0 auto; }
+nav { display: flex; flex-direction: column; gap: 0.5rem; }
+nav button { text-align: left; display: flex; flex-direction: column; }
+nav button[aria-current="true"] { border-color: var(--act); box-shadow: inset 3px 0 0 var(--act); }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; } nav { max-height: 12rem; overflow: auto; } }
+
+.status { font-size: 0.85rem; font-weight: 600; color: var(--quiet); margin: 0; }
+.status.waiting, .status.acting { color: var(--wait); }
+.status.done, .status.by_hand { color: var(--act); }
+.status.failed, .status.not_known { color: var(--bad); }
+.decide, .result { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--wait); border-radius: 6px; padding: 1rem 1.25rem; }
+.result { border-left-color: var(--line); }
+.report { border-left: 4px solid var(--line); padding: 0.25rem 1.25rem; }
+.report p { margin: 0; }
+.report.recovered { border-left-color: var(--act); }
+.report.not_recovered { border-left-color: var(--bad); }
+.report.not_measured { border-left-color: var(--wait); }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+
+.claim { border-top: 1px solid var(--line); padding: 1rem 0 0.25rem; }
+.claim > p { font-weight: 500; }
+.evidence { margin: 0 0 0.75rem; overflow-x: auto; font-size: 0.9rem; }
+figcaption { color: var(--quiet); font-size: 0.85rem; margin-bottom: 0.25rem; }
+table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; font-weight: 400; padding: 0.25rem 1.25rem 0.25rem 0; border-bottom: 1px solid var(--line); }
+thead th { color: var(--quiet); }
+td.bad { color: var(--bad); font-weight: 700; }
+code, pre { font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; }
+pre { max-height: 16rem; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0.75rem; }
+.logs { list-style: none; margin: 0; padding: 0; }
+.logs li { margin-bottom: 0.5rem; }
+.logs code { display: block; overflow-wrap: anywhere; color: var(--quiet); }
+.history { list-style: none; margin: 0; padding: 0; }
+.history time { font-variant-numeric: tabular-nums; margin-right: 0.5rem; }
