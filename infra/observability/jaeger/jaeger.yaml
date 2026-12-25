@@ -1,0 +1,34 @@
+# Jaeger stores the traces on disk and shows them at http://127.0.0.1:16686
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+exporters:
+  jaeger_storage_exporter:
+    trace_storage: disk
+
+extensions:
+  jaeger_storage:
+    backends:
+      disk:
+        badger:  # a small database inside Jaeger. Enough for one machine, not for a cluster
+          directories:
+            keys: /tmp/jaeger/keys
+            values: /tmp/jaeger/values
+          ephemeral: false
+          ttl:
+            spans: 168h  # 7 days
+  jaeger_query:
+    storage:
+      traces: disk
+    http:
+      endpoint: 0.0.0.0:16686
+
+service:
+  extensions: [jaeger_storage, jaeger_query]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [jaeger_storage_exporter]
