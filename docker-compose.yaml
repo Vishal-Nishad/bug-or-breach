@@ -1,8 +1,51 @@
 
 name: bug-or-breach
 
+# v1 and v2 of the booking API are the same except for APP_VERSION
+x-booking: &booking
+  build:
+    context: ./workloads/booking
+    dockerfile: Dockerfile
+  volumes:
+    - ./workloads/booking/app:/app/app
+  command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+  healthcheck:
+    # /metrics is not counted as user traffic, so checking it does not change the numbers
+    test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/metrics', timeout=2)"]
+    interval: 5s
+    timeout: 3s
+    retries: 12
+  networks:
+    - app-network
+  restart: unless-stopped
+
+x-booking-env: &booking-env
+  DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-booking_dev_only_change_me}@postgres:5432/${POSTGRES_DB:-reservations}
+  CELERY_BROKER_URL: amqp://${RABBITMQ_DEFAULT_USER:-booking_admin}:${RABBITMQ_DEFAULT_PASS:-booking_rabbit_dev_password}@rabbitmq:5672//
+  SMTP_HOST: mailhog
+  SMTP_PORT: "1025"
+  FROM_EMAIL: noreply@example.com
+
+x-booking-needs: &booking-needs
+  postgres:
+    condition: service_healthy
+  rabbitmq:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+
+# Where the traces go. These are the standard OpenTelemetry settings, so the code of a service needs no address.
+# Remove OTEL_EXPORTER_OTLP_ENDPOINT and nothing is recorded.
+x-tracing: &tracing
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  OTEL_SEMCONV_STABILITY_OPT_IN: http  # the stable names for HTTP spans
+  OTEL_BSP_SCHEDULE_DELAY: "1000"  # send every second
+  # Only the agent starts a trace. The others record what belongs to it, and nothing else:
+  # the approval page asks every few seconds, and that would fill the storage.
+  OTEL_TRACES_SAMPLER: parentbased_always_off
+
 services:
-  # Redis: Celery result backend and caching
+  # Redis: cache and idempotency keys
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes"]
@@ -39,6 +82,259 @@ services:
       - "--storage.tsdb.path=/prometheus"
     networks:
       - app-network
+      - evidence
+    restart: unless-stopped
+
+  # Loki: log storage
+  loki:
+    image: grafana/loki:3.7.10
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./infra/observability/loki:/etc/loki:ro
+      - loki_data:/loki
+    networks:
+      - evidence
+    restart: unless-stopped
+
+  # Alloy: sends this project's container logs to Loki
+  alloy:
+    image: grafana/alloy:v1.23.0
+    command: ["run", "--storage.path=/var/lib/alloy/data", "--disable-reporting", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./infra/observability/alloy:/etc/alloy:ro
+      - alloy_data:/var/lib/alloy/data
+      # Access to Docker is powerful, even as ":ro". Only this service gets it,
+      # and the agent and the MCP server never do.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
+    networks:
+      - evidence
+    restart: unless-stopped
+
+  # Runbooks database: the search index of the guides. It is not in the Postgres of the booking app, because the guide
+  # "Postgres is down" must be readable at exactly that moment. And so the MCP server never comes near the bookings.
+  runbooks-db:
+    image: pgvector/pgvector:1.0.0-pg16
+    command: ["postgres", "-c", "shared_buffers=16MB", "-c", "max_connections=20"]
+    environment:
+      POSTGRES_USER: runbooks
+      POSTGRES_DB: runbooks
+      POSTGRES_PASSWORD: ${RUNBOOKS_DB_PASSWORD:-runbooks_dev_password}
+      RUNBOOKS_READER_PASSWORD: ${RUNBOOKS_READER_PASSWORD:-runbooks_reader_dev_password}
+    volumes:
+      - runbooks_data:/var/lib/postgresql/data
+      - ./infra/runbooks-db/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    networks:
+      - runbooks
+    healthcheck:
+      # With an address, because a new database first starts without one, only to run init.sh
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "runbooks"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 256m
+    restart: unless-stopped
+
+  # Runbooks index: a job that runs at every start and ends. It is the only one with the login that may write
+  runbooks-index:
+    build: &mcp-server-build
+      context: ./mcp-server
+      additional_contexts:
+        runbooks: ./runbooks
+        questions: ./evals/runbook-search
+    command: ["python", "-m", "app.build_index"]
+    environment:
+      RUNBOOKS_OWNER_URL: postgresql://runbooks:${RUNBOOKS_DB_PASSWORD:-runbooks_dev_password}@runbooks-db:5432/runbooks
+    depends_on:
+      runbooks-db:
+        condition: service_healthy
+    networks:
+      - runbooks
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # MCP server: read-only tools for the agent
+  mcp-server:
+    build: *mcp-server-build
+    ports:
+      - "127.0.0.1:8095:8000"
+    environment:
+      <<: *tracing
+      OTEL_SERVICE_NAME: mcp-server
+      PROMETHEUS_URL: http://prometheus:9090
+      LOKI_URL: http://loki:3100
+      CONTROLLER_URL: http://controller:8000
+      RUNBOOKS_URL: postgresql://runbooks_reader:${RUNBOOKS_READER_PASSWORD:-runbooks_reader_dev_password}@runbooks-db:5432/runbooks
+      TEST_DATABASE_URL: postgresql://runbooks_test:runbooks_test@runbooks-db:5432/runbooks_test
+    depends_on:
+      prometheus:
+        condition: service_started
+      loki:
+        condition: service_started
+      alloy:
+        condition: service_started
+      runbooks-index:
+        condition: service_completed_successfully
+        required: false  # without the guides, the other tools still work
+    # In these networks it finds Prometheus, Loki and the guides, but not the bookings, Redis or the app
+    networks:
+      - evidence
+      - agent-tools
+      - runbooks
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # Canary controller: the only service that moves traffic between v1 and v2
+  controller:
+    build: ./controller
+    ports:
+      - "127.0.0.1:8096:8000"
+    environment:
+      <<: *tracing
+      OTEL_SERVICE_NAME: controller
+      # advisory: only advises a rollback. auto: rolls back a clear failure by itself.
+      CANARY_MODE: ${CANARY_MODE:-advisory}
+      CONTROLLER_TOKEN: ${CONTROLLER_TOKEN:-controller_dev_only_change_me}
+    volumes:
+      - canary_split:/split
+      - canary_state:/state
+    stop_grace_period: 30s  # a running change needs up to 20 seconds. Without one, it stops at once
+    # It can reach Nginx and Prometheus, but not the database, Redis or the app
+    networks:
+      - control
+      - evidence
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # Approval service: the only one that may act on a proposal of the agent, after a person approved it
+  approval-service:
+    build:
+      context: ./approval-service
+      additional_contexts:
+        contracts: ./contracts
+    ports:
+      - "127.0.0.1:8097:8000"
+    environment:
+      <<: *tracing
+      OTEL_SERVICE_NAME: approval-service
+      DATABASE_URL: postgresql://approvals:${APPROVALS_DB_PASSWORD:-approvals_dev_password}@postgres:5432/approvals
+      TEST_DATABASE_URL: postgresql://approvals:${APPROVALS_DB_PASSWORD:-approvals_dev_password}@postgres:5432/approvals_test
+      CONTROLLER_URL: http://controller:8000
+      CONTROLLER_TOKEN: ${CONTROLLER_TOKEN:-controller_dev_only_change_me}
+      # The agent can send proposals with this token, but never decide
+      AGENT_TOKEN: ${AGENT_TOKEN:-agent_dev_only_change_me}
+      APPROVER_NAME: ${APPROVER_NAME:-approver}
+      APPROVER_PASSWORD: ${APPROVER_PASSWORD:-approver_dev_only_change_me}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      controller:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    # It can reach its database and the controller, but not Redis or the app
+    networks:
+      - approval-data
+      - control
+      - decisions
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # Agent: investigates, proposes, waits for a person, and then checks whether it helped
+  agent:
+    build:
+      context: ./agent
+      additional_contexts:
+        contracts: ./contracts
+    init: true  # so that it ends at once on `docker compose stop`. Its state is saved after every step
+    environment:
+      <<: *tracing
+      OTEL_SERVICE_NAME: agent
+      OTEL_TRACES_SAMPLER: parentbased_always_on  # every incident is recorded, because there are few
+      DATABASE_URL: postgresql://agent:${AGENT_DB_PASSWORD:-agent_dev_password}@postgres:5432/agent
+      TEST_DATABASE_URL: postgresql://agent:${AGENT_DB_PASSWORD:-agent_dev_password}@postgres:5432/agent_test
+      MCP_URL: http://mcp-server:8000/mcp
+      APPROVALS_URL: http://approval-service:8000
+      AGENT_TOKEN: ${AGENT_TOKEN:-agent_dev_only_change_me}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_API_URL: ${GROQ_API_URL:-}
+      GROQ_TIMEOUT_SECONDS: ${GROQ_TIMEOUT_SECONDS:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mcp-server:
+        condition: service_started
+      approval-service:
+        condition: service_healthy
+    # No open port. In these networks it finds its tools, its database, the approval service and the collector.
+    # It needs the internet for the LLM, and that way it can also reach the ports that this computer publishes
+    # (host.docker.internal). So the real lock is that it never gets the token of the controller.
+    networks:
+      - agent-tools
+      - agent-data
+      - decisions
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # Website: the page where a person approves or refuses
+  web:
+    build: ./web
+    ports:
+      - "127.0.0.1:8098:8080"
+    depends_on:
+      - approval-service
+    networks:
+      - decisions
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # Exporters: ask Redis and Postgres for their state, and give it to Prometheus as metrics.
+  # The MCP server reads only Prometheus, so the agent never gets near Redis or the database.
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.100.0
+    environment:
+      REDIS_ADDR: redis://redis:6379
+      # Give up before Prometheus does. Otherwise a stopped Redis looks like missing monitoring.
+      REDIS_EXPORTER_CONNECTION_TIMEOUT: 2s
+    networks:
+      - app-network
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    environment:
+      DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB:-reservations}?sslmode=disable&connect_timeout=2
+      # This login can read statistics, but no guests or bookings. See infra/postgres/init/02-monitoring.sh
+      DATA_SOURCE_USER: monitoring
+      DATA_SOURCE_PASS: ${MONITORING_DB_PASSWORD:-booking_monitoring_dev_password}
+    networks:
+      - app-network
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
   # Grafana: metrics dashboards
@@ -66,11 +362,16 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-booking_dev_only_change_me}
       POSTGRES_DB: ${POSTGRES_DB:-reservations}
+      MONITORING_DB_PASSWORD: ${MONITORING_DB_PASSWORD:-booking_monitoring_dev_password}
+      APPROVALS_DB_PASSWORD: ${APPROVALS_DB_PASSWORD:-approvals_dev_password}
+      AGENT_DB_PASSWORD: ${AGENT_DB_PASSWORD:-agent_dev_password}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
     networks:
       - app-network
+      - approval-data
+      - agent-data
     healthcheck:
       test:
         - CMD-SHELL
@@ -95,40 +396,28 @@ services:
       - app-network
     restart: unless-stopped
 
-  # FastAPI reservation API
+  # Booking API v1: the stable release, 90% of traffic
   app:
-    build:
-      context: ./workloads/booking
-      dockerfile: Dockerfile
+    <<: *booking
     ports:
       - "8080:8000"
     environment:
-      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-booking_dev_only_change_me}@postgres:5432/${POSTGRES_DB:-reservations}
-      CELERY_BROKER_URL: amqp://${RABBITMQ_DEFAULT_USER:-booking_admin}:${RABBITMQ_DEFAULT_PASS:-booking_rabbit_dev_password}@rabbitmq:5672//
-      CELERY_RESULT_BACKEND: redis://redis:6379/0
-      SMTP_HOST: mailhog
-      SMTP_PORT: "1025"
-      FROM_EMAIL: noreply@example.com
+      <<: *booking-env
+      APP_VERSION: v1
     depends_on:
-      postgres:
+      <<: *booking-needs
+
+  # Booking API v2: the new release (canary), 10% of traffic
+  app-v2:
+    <<: *booking
+    environment:
+      <<: *booking-env
+      APP_VERSION: v2
+    depends_on:
+      <<: *booking-needs
+      # v1 creates the database tables first
+      app:
         condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    volumes:
-      - ./workloads/booking/app:/app/app
-    command:
-      - uvicorn
-      - app.main:app
-      - --host
-      - 0.0.0.0
-      - --port
-      - "8000"
-      - --reload
-    networks:
-      - app-network
-    restart: unless-stopped
 
   # Celery worker: asynchronous tasks
   celery_worker:
@@ -137,14 +426,11 @@ services:
       dockerfile: Dockerfile.worker
     environment:
       CELERY_BROKER_URL: amqp://${RABBITMQ_DEFAULT_USER:-booking_admin}:${RABBITMQ_DEFAULT_PASS:-booking_rabbit_dev_password}@rabbitmq:5672//
-      CELERY_RESULT_BACKEND: redis://redis:6379/0
       SMTP_HOST: mailhog
       SMTP_PORT: "1025"
       FROM_EMAIL: noreply@example.com
     depends_on:
       rabbitmq:
-        condition: service_healthy
-      redis:
         condition: service_healthy
     networks:
       - app-network
@@ -165,11 +451,8 @@ services:
       - "5556:5555"
     environment:
       CELERY_BROKER_URL: amqp://${RABBITMQ_DEFAULT_USER:-booking_admin}:${RABBITMQ_DEFAULT_PASS:-booking_rabbit_dev_password}@rabbitmq:5672//
-      CELERY_RESULT_BACKEND: redis://redis:6379/0
     depends_on:
       rabbitmq:
-        condition: service_healthy
-      redis:
         condition: service_healthy
       celery_worker:
         condition: service_started
@@ -177,15 +460,41 @@ services:
       - app-network
     restart: unless-stopped
 
-  # OpenTelemetry Collector
+  # OpenTelemetry Collector: takes the traces of all services, removes private data and gives them to Jaeger
   otel-collector:
-    image: otel/opentelemetry-collector:latest
-    command:
-      - --config=/etc/otel-collector-config.yaml
+    image: otel/opentelemetry-collector:0.167.0
+    command: ["--config=/etc/otel-collector-config.yaml"]
     volumes:
       - ./infra/observability/otel-collector-config.yaml:/etc/otel-collector-config.yaml:ro
+    # It joins the networks that exist. One common network for tracing would be simpler,
+    # but it would connect the agent with the controller.
     networks:
-      - app-network
+      - evidence
+      - decisions
+      - traces
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # Jaeger: stores the traces and shows them at http://127.0.0.1:16686
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    command: ["--config=/etc/jaeger/jaeger.yaml"]
+    environment:
+      OTEL_TRACES_SAMPLER: always_off  # otherwise it also records every click in its own page
+    ports:
+      - "127.0.0.1:16686:16686"  # it has no login, so only this machine can open it
+    volumes:
+      - ./infra/observability/jaeger:/etc/jaeger:ro
+      - jaeger_data:/tmp
+    networks:
+      - traces
+    mem_limit: 512m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
   # RabbitMQ: Celery message broker
@@ -214,13 +523,13 @@ services:
       - -f
       - /locust/locustfile.py
       - --master
-      - --host=http://app:8000
+      - --host=http://nginx:8080
     ports:
       - "8090:8089"
     volumes:
       - ./workloads/booking/locust:/locust:ro
     depends_on:
-      - app
+      - nginx
     networks:
       - app-network
     restart: unless-stopped
@@ -239,7 +548,7 @@ services:
       - ./workloads/booking/locust:/locust:ro
     depends_on:
       - locust
-      - app
+      - nginx
     networks:
       - app-network
     restart: unless-stopped
@@ -253,20 +562,60 @@ services:
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./infra/nginx/certs:/etc/nginx/certs:ro
+      - ./infra/nginx/reload-on-change.sh:/reload-on-change.sh:ro
+      - canary_split:/etc/nginx/split:ro
+    command: ["sh", "/reload-on-change.sh"]
     depends_on:
+      controller:
+        condition: service_healthy  # it writes the split that Nginx needs to start
       app:
-        condition: service_started
+        condition: service_healthy
+      app-v2:
+        condition: service_healthy
     networks:
       - app-network
+      - control
     restart: unless-stopped
 
 volumes:
   redis_data:
   prometheus_data:
+  loki_data:
+  alloy_data:
   grafana_data:
   postgres_data:
   rabbitmq_data:
+  canary_split:
+  canary_state:
+  jaeger_data:
+  runbooks_data:
 
 networks:
   app-network:
+    driver: bridge
+  # Only monitoring data. The MCP server lives here.
+  evidence:
+    driver: bridge
+  # The controller asks Nginx here which split is active, and the approval service asks the controller for changes
+  control:
+    driver: bridge
+  # The database of the approval service
+  approval-data:
+    driver: bridge
+  # The agent asks the MCP server here, and can reach nothing else that measures
+  agent-tools:
+    driver: bridge
+  # The database of the agent
+  agent-data:
+    driver: bridge
+  # The search index of the runbooks. Only the MCP server and the job that builds the index. There is no way from here
+  # to the internet
+  runbooks:
+    driver: bridge
+    internal: true
+  # Who may talk to the approval service: the page and the agent
+  decisions:
+    driver: bridge
+  # The collector gives the traces to Jaeger here. No other service can reach Jaeger
+  traces:
     driver: bridge
