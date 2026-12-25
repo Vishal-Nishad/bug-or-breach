@@ -14,11 +14,15 @@ from pathlib import Path
 
 import httpx
 
+from app import tracing
+
 logger = logging.getLogger("agent.llm")
 
+# The small model for daily work. Its bigger brother is kept for the evaluations: 100 requests a day each.
+DAILY_MODEL = "openai/gpt-oss-20b"
 CACHE_MODES = ("off", "use", "only")
 # The model sometimes writes a broken tool call or broken JSON. Asking again usually works.
-BAD_OUTPUT_CODES = ("tool_use_failed", "json_validate_failed")
+BAD_OUTPUT_CODES = ("tool_use_failed", "json_validate_failed", "output_parse_failed")
 
 
 class LLMUnavailable(Exception):
@@ -79,12 +83,19 @@ class Reply:
 class LLM:
     def __init__(self, settings: Settings, transport: httpx.BaseTransport | None = None, sleep=time.sleep):
         self.settings = settings
+        self.calls = 0   # real calls and their tokens, because both have a daily or minute limit
+        self.input_tokens = 0
+        self.output_tokens = 0
         self._sleep = sleep
         self._http = httpx.Client(
             timeout=httpx.Timeout(settings.timeout_seconds, connect=5.0),
             # IPv4 only: on some networks Groq's IPv6 address stalls for about 20 seconds.
             transport=transport or httpx.HTTPTransport(local_address="0.0.0.0", retries=1),
         )
+
+    @property
+    def tokens(self) -> int:
+        return self.input_tokens + self.output_tokens
 
     def chat(self, messages: list[dict], *, tools: list[dict] | None = None,
              schema: dict | None = None, max_tokens: int = 1500) -> Reply:
@@ -108,9 +119,16 @@ class LLM:
                 "json_schema": {"name": "answer", "strict": True, "schema": schema},
             }
 
+        with tracing.llm_call(self.settings, max_tokens, wants_json=schema is not None) as span:
+            return self._answer(body, span)
+
+    def _answer(self, body: dict, span) -> Reply:
         path = self._cache_path(body)
         if self.settings.cache_mode != "off" and path.exists():
-            return self._parse(json.loads(path.read_text(encoding="utf-8")), 0.0, True, {})
+            data = json.loads(path.read_text(encoding="utf-8"))
+            reply = self._parse(data, 0.0, True, {})
+            tracing.llm_reply(span, data, True, {})
+            return reply
         if self.settings.cache_mode == "only":
             raise LLMUnavailable("No saved answer for this request, and LLM_CACHE=only forbids a new call")
 
@@ -123,12 +141,21 @@ class LLM:
         except (ValueError, KeyError, IndexError, TypeError) as e:
             raise LLMUnavailable("The provider sent a reply we could not read") from e
 
+        self.calls += 1
+        self.input_tokens += reply.input_tokens
+        self.output_tokens += reply.output_tokens
+        tracing.llm_reply(span, data, False, limits)
         if self.settings.cache_mode == "use":
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(data), encoding="utf-8")
         logger.info("llm model=%s in=%s out=%s seconds=%.1f",
                     reply.model, reply.input_tokens, reply.output_tokens, reply.seconds)
         return reply
+
+    @staticmethod
+    def tool_calls(message: dict) -> list[ToolCall]:
+        """Read the tool requests from an assistant message that is already in the conversation."""
+        return [_tool_call(c) for c in message.get("tool_calls") or []]
 
     def _send(self, body: dict) -> httpx.Response:
         if not self.settings.api_key:
@@ -138,16 +165,18 @@ class LLM:
         for attempt in range(self.settings.max_attempts):
             wait = 2 ** attempt + random.random()  # 1, 2, 4... plus a random part
             try:
-                response = self._http.post(
-                    self.settings.api_url, json=body,
-                    headers={"Authorization": f"Bearer {self.settings.api_key}"},
-                )
+                with tracing.http_try(self.settings.api_url, attempt) as span:
+                    response = self._http.post(
+                        self.settings.api_url, json=body,
+                        headers={"Authorization": f"Bearer {self.settings.api_key}"},
+                    )
+                    tracing.http_status(span, response.status_code)
             except httpx.HTTPError as e:
                 problem = type(e).__name__
             else:
                 if response.status_code == 200:
                     return response
-                problem = f"HTTP {response.status_code}"
+                problem = " ".join(filter(None, [f"HTTP {response.status_code}", _error_code(response)]))
                 if response.status_code == 429:
                     wait = max(wait, _seconds(response.headers.get("retry-after")))
                     if wait > self.settings.max_wait_seconds:
@@ -157,7 +186,8 @@ class LLM:
                     raise LLMUnavailable(f"{problem}: {response.text[:300]}")
             if attempt + 1 < self.settings.max_attempts:
                 logger.warning("llm attempt %s failed (%s), waiting %.1fs", attempt + 1, problem, wait)
-                self._sleep(wait)
+                with tracing.span("wait_before_retry", {tracing.OURS + "reason": problem}):
+                    self._sleep(wait)
         raise LLMUnavailable(f"No answer after {self.settings.max_attempts} attempts, last problem: {problem}")
 
     def _cache_path(self, body: dict) -> Path:
@@ -173,7 +203,7 @@ class LLM:
         usage = data.get("usage") or {}
         return Reply(
             content=message["content"],
-            tool_calls=[_tool_call(c) for c in raw.get("tool_calls") or []],
+            tool_calls=LLM.tool_calls(raw),
             message=message,
             model=data.get("model", ""),
             input_tokens=usage.get("prompt_tokens", 0),
