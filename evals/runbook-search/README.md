@@ -12,7 +12,7 @@ The agent searches 10 guides, split into 50 parts, and reads the best 3. This me
 | meaning only | 21 of 39 | 29 of 39 | **39 of 39** |
 | **both (in use)** | **23 of 39** | **32 of 39** | 37 of 39 |
 
-Of the 10 questions that are written like the agent's own, all 10 found the right part. Most misses are vague messages of a support person, such as "the site sometimes shows old data": 6 of 10. One search takes about 50 ms on a laptop.
+Of the 10 questions that are written like the agent's own, all 10 found the right part. Of the 10 vague messages of a support person, such as "the site sometimes shows old data", only 6 did. One search takes about 50 ms on a laptop.
 
 With so few questions, a difference of two or three proves nothing.
 

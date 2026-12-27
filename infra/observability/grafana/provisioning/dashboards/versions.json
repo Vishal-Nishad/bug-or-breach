@@ -1,0 +1,103 @@
+{
+  "uid": "booking-versions",
+  "title": "Booking: v1 and v2",
+  "description": "Compares the two running versions. The limits are the ones that the agent and the controller use.",
+  "tags": ["booking"],
+  "schemaVersion": 39,
+  "timezone": "utc",
+  "refresh": "5s",
+  "time": { "from": "now-15m", "to": "now" },
+  "graphTooltip": 1,
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Response time: 95% of the requests are faster than this. Above the dashed line is too slow",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1000 * histogram_quantile(0.95, sum by (version, le) (rate(reservation_api_request_latency_seconds_bucket[1m])))",
+          "legendFormat": "{{version}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: ms",
+          "decimals": 0,
+          "min": 0,
+          "custom": { "lineWidth": 2, "fillOpacity": 10, "showPoints": "never", "axisSoftMax": 600, "thresholdsStyle": { "mode": "dashed" } },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "transparent", "value": null }, { "color": "#9c9c9c", "value": 500 }] }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "v1" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }] },
+          { "matcher": { "id": "byName", "options": "v2" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e76624" } }] }
+        ]
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "calcs": ["lastNotNull"] },
+        "tooltip": { "mode": "multi" }
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Requests per second",
+      "gridPos": { "x": 0, "y": 9, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (version) (rate(reservation_api_requests_total[1m]))",
+          "legendFormat": "{{version}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "custom": { "lineWidth": 2, "fillOpacity": 10, "showPoints": "never", "axisSoftMax": 20 }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "v1" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }] },
+          { "matcher": { "id": "byName", "options": "v2" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e76624" } }] }
+        ]
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "calcs": ["lastNotNull"] },
+        "tooltip": { "mode": "multi" }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Server errors. Above the dashed line is too many",
+      "gridPos": { "x": 12, "y": 9, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * (sum by (version) (rate(reservation_api_requests_total{status=~\"5..\"}[1m])) or 0 * sum by (version) (rate(reservation_api_requests_total[1m]))) / (sum by (version) (rate(reservation_api_requests_total[1m])) > 0)",
+          "legendFormat": "{{version}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "min": 0,
+          "custom": { "lineWidth": 2, "fillOpacity": 10, "showPoints": "never", "axisSoftMax": 10, "thresholdsStyle": { "mode": "dashed" } },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "transparent", "value": null }, { "color": "#9c9c9c", "value": 5 }] }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "v1" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }] },
+          { "matcher": { "id": "byName", "options": "v2" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e76624" } }] }
+        ]
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "calcs": ["lastNotNull"] },
+        "tooltip": { "mode": "multi" }
+      }
+    }
+  ]
+}

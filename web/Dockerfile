@@ -1,9 +1,10 @@
 FROM node:24-alpine AS build
 WORKDIR /web
-COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npm test && npm run build
+# One step for all three, on purpose. When the download of a package for this processor breaks off, `npm ci` skips it
+# and still reports success. As a step of its own, Docker would keep that broken folder, and every new try would fail.
+# The cache keeps the downloads, so a new try gets only what is missing.
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund && npm test && npm run build
 
 FROM nginxinc/nginx-unprivileged:1.28-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, ApiError, type Proposal, type Session } from "./api";
-import { ProposalView, STATUS, timeLeft, words } from "./ProposalView";
+import { cause, ProposalView, STATUS, timeLeft } from "./ProposalView";
 
 const REFRESH_MS = 3000;
 
@@ -79,7 +79,7 @@ function Proposals({ session, onLogOut }: { session: Session; onLogOut: () => vo
               <span className={`status ${p.status}`}>
                 {STATUS[p.status]}{p.status === "waiting" && `, ${timeLeft(p.expires_at, now)}`}
               </span>
-              {words(p.diagnosis.root_cause)}: {p.diagnosis.component}
+              {cause(p.diagnosis)}
               <span className="quiet">{new Date(p.created_at).toLocaleString([], { hour12: false })}</span>
             </button>
           ))}

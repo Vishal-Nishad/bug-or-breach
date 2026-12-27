@@ -128,6 +128,14 @@ test("every tool has a result that a person can read", async () => {
   expect(container.querySelector("pre")).toBeNull();
 });
 
+test("a cause without a broken component does not say none", async () => {
+  // A real one from 25 December. "traffic: none" reads like "there is no traffic"
+  list = [{ ...waiting, diagnosis: { ...waiting.diagnosis, root_cause: "traffic", component: "none", action: "rate_limit" } }];
+  render(<App />);
+  expect(await screen.findByRole("heading", { name: "traffic" })).toBeTruthy();
+  expect(screen.queryByText(/none/)).toBeNull(); // also not in the list
+});
+
 test("a refused proposal has nothing to measure", async () => {
   list = [{ ...waiting, status: "refused" }];
   render(<App />);
