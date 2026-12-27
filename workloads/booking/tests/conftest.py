@@ -13,11 +13,13 @@ if "test" not in (make_url(_test_url).database or ""):
     raise RuntimeError("Tests delete all data, so the database name must contain 'test'")
 os.environ["DATABASE_URL"] = _test_url
 os.environ["REDIS_DB"] = os.getenv("TEST_REDIS_DB", "15")
+os.environ["APP_VERSION"] = "v1"
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
-from app.database.database import Base, engine, get_db
+from app.api import endpoints
+from app.database.database import Base, engine
 from app.main import app
 from app.models.models import Guest, Unit
 from app.utils.cache import redis_client
@@ -66,17 +68,11 @@ def db_session(db_engine):
     connection.close()
 
 @pytest.fixture(scope="function")
-def client(db_session):
-    def override_get_db():
-        try:
-            yield db_session
-        finally:
-            pass
-    
-    app.dependency_overrides[get_db] = override_get_db
+def client(db_session, monkeypatch):
+    """The endpoints open their own sessions. Here these use the connection of the test, so all of it is rolled back."""
+    monkeypatch.setattr(endpoints, "SessionLocal", sessionmaker(autocommit=False, autoflush=False, bind=db_session.get_bind()))
     with TestClient(app) as test_client:
         yield test_client
-    app.dependency_overrides.clear()
 
 @pytest.fixture
 def sample_guest_data():

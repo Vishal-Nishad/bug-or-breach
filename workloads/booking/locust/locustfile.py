@@ -51,14 +51,12 @@ def response_id(response) -> int | None:
 
 
 class ReservationUser(HttpUser):
-    host = "http://app:8000"
+    host = "http://nginx:8080"  # through Nginx, so v1 and v2 both get traffic
     wait_time = between(1, 3)
 
     def on_start(self):
         """Prepare shared test data once per Locust worker process."""
         global _setup_complete
-
-        self.reservation_ids: list[int] = []
 
         with _setup_lock:
             if not _setup_complete:
@@ -76,89 +74,61 @@ class ReservationUser(HttpUser):
             )
 
     def _initialize_shared_data(self):
-        """
-        Create a small pool of guests and units per Locust worker.
-
-        For a repeatable test, use a separate seed-data step instead.
-        """
-        logger.info("Initializing Locust test data")
-
-        # Create a small number of units.
-        for i in range(1, 6):
-            payload = {
+        """Make sure the test units and guests exist, then remember their IDs."""
+        units = {
+            f"Locust Unit {i}": {
                 "name": f"Locust Unit {i}",
                 "description": f"Load-test unit {i}",
                 "capacity": random.randint(2, 6),
-                "price_per_night": round(random.uniform(100, 500), 2),
             }
-
-            try:
-                with self.client.post(
-                    f"{API_PREFIX}/units/",
-                    json=payload,
-                    name="Setup: create unit",
-                    catch_response=True,
-                ) as response:
-                    if response.status_code not in (200, 201):
-                        response.failure(
-                            f"Unit creation failed: "
-                            f"{response.status_code} {response.text}"
-                        )
-                        continue
-
-                    unit_id = response_id(response)
-                    if unit_id is None:
-                        response.failure(
-                            "Unit response did not contain an integer 'id'"
-                        )
-                        continue
-
-                    _shared_unit_ids.append(unit_id)
-                    logger.info("Created test unit id=%s", unit_id)
-
-            except Exception:
-                logger.exception("Error while creating test unit")
-
-        # Create a small number of guests.
-        for i in range(1, 11):
-            payload = {
+            for i in range(1, 6)
+        }
+        guests = {
+            f"locust_guest_{i}@example.com": {
                 "name": f"Locust Guest {i}",
                 "email": f"locust_guest_{i}@example.com",
                 "phone": f"700000{i:04d}",
             }
-
-            try:
-                with self.client.post(
-                    f"{API_PREFIX}/guests/",
-                    json=payload,
-                    name="Setup: create guest",
-                    catch_response=True,
-                ) as response:
-                    if response.status_code not in (200, 201):
-                        response.failure(
-                            f"Guest creation failed: "
-                            f"{response.status_code} {response.text}"
-                        )
-                        continue
-
-                    guest_id = response_id(response)
-                    if guest_id is None:
-                        response.failure(
-                            "Guest response did not contain an integer 'id'"
-                        )
-                        continue
-
-                    _shared_guest_ids.append(guest_id)
-                    logger.info("Created test guest id=%s", guest_id)
-
-            except Exception:
-                logger.exception("Error while creating test guest")
+            for i in range(1, 11)
+        }
+        _shared_unit_ids.extend(self._find_or_create("units", "name", units))
+        _shared_guest_ids.extend(self._find_or_create("guests", "email", guests))
 
         logger.info(
-            "Test data initialized: %s units, %s guests",
+            "Test data ready: %s units, %s guests",
             len(_shared_unit_ids),
             len(_shared_guest_ids),
         )
+
+    def _find_or_create(self, resource, key, wanted) -> list[int]:
+        """Reuse what an earlier run created. `wanted` maps a unique name or email to its data."""
+        missing = wanted.keys() - self._find_ids(resource, key, wanted).keys()
+        for name in missing:
+            with self.client.post(
+                f"{API_PREFIX}/{resource}/",
+                json=wanted[name],
+                name=f"Setup: create {resource}",
+                catch_response=True,
+            ) as response:
+                if response.status_code == 409:
+                    response.success()  # another Locust worker was faster
+        return list(self._find_ids(resource, key, wanted).values())
+
+    def _find_ids(self, resource, key, wanted) -> dict[str, int]:
+        """The IDs of the wanted rows that exist. The API returns 100 rows at a time."""
+        found = {}
+        skip = 0
+        while len(found) < len(wanted):
+            response = self.client.get(
+                f"{API_PREFIX}/{resource}/?skip={skip}&limit=100",
+                name=f"Setup: find {resource}",
+            )
+            rows = response.json() if response.ok else []
+            found.update({row[key]: row["id"] for row in rows if row[key] in wanted})
+            if len(rows) < 100:
+                break
+            skip += 100
+        return found
 
     @task(3)
     def list_guests(self):
@@ -185,9 +155,10 @@ class ReservationUser(HttpUser):
         guest_id = random.choice(self.guest_ids)
         unit_id = random.choice(self.unit_ids)
 
-        # Vary the future date range to reduce booking conflicts.
+        # Bookings stay in the database between runs, so 5 rooms fill up. With a range of
+        # 6 months, over 90% were refused, and with 10 years 42% in one long run.
         check_in_date = date.today() + timedelta(
-            days=random.randint(10, 180)
+            days=random.randint(10, 365_000)
         )
         check_out_date = check_in_date + timedelta(
             days=random.randint(1, 5)
@@ -222,12 +193,6 @@ class ReservationUser(HttpUser):
                 )
                 return
 
-            self.reservation_ids.append(reservation_id)
-
-            # Keep memory use bounded during long load tests.
-            if len(self.reservation_ids) > 100:
-                self.reservation_ids.pop(0)
-
             logger.info(
                 "Created reservation id=%s unit_id=%s guest_id=%s",
                 reservation_id,
@@ -236,16 +201,11 @@ class ReservationUser(HttpUser):
             )
 
     @task(2)
-    def get_reservation(self):
-        """Retrieve a reservation created by this simulated user."""
-        if not self.reservation_ids:
-            return
-
-        reservation_id = random.choice(self.reservation_ids)
-
+    def list_reservations(self):
+        """Exercise the reservation-list endpoint."""
         self.client.get(
-            f"{API_PREFIX}/reservations/{reservation_id}",
-            name="GET reservation by ID",
+            f"{API_PREFIX}/reservations/",
+            name="GET reservations",
         )
 
 

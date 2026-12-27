@@ -1,6 +1,9 @@
+from celery.backends.base import DisabledBackend
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.models.models import Reservation
+from app.worker import celery_app
 from tests.helpers import future
 
 def test_create_guest(client, sample_guest_data):
@@ -129,6 +132,14 @@ def test_booking_queues_one_confirmation_email(client, sample_reservation_data, 
     assert [name for name, _ in sent_tasks] == ["send_reservation_email"]
 
 
+def test_task_results_are_not_stored():
+    """With a result store in Redis, a booking hangs when Redis is down.
+
+    Celery also reads CELERY_RESULT_BACKEND by itself, so this fails if it comes back in Compose.
+    """
+    assert isinstance(celery_app.backend, DisabledBackend)
+
+
 def test_moving_onto_another_booking_returns_409(client, sample_reservation_data):
     client.post("/api/v1/reservations/", json=sample_reservation_data)
     other = {**sample_reservation_data, "check_in_date": future(60), "check_out_date": future(62)}
@@ -170,3 +181,55 @@ def test_moving_to_the_day_another_guest_leaves(client, sample_reservation_data)
     other_id = client.post("/api/v1/reservations/", json=other).json()["id"]
     response = client.put(f"/api/v1/reservations/{other_id}", json={"check_in_date": future(34)})
     assert response.status_code == 200
+
+
+def test_guest_with_an_existing_email_returns_409(client, sample_guest_data):
+    client.post("/api/v1/guests/", json=sample_guest_data)
+    response = client.post("/api/v1/guests/", json={**sample_guest_data, "name": "Someone Else"})
+    assert response.status_code == 409
+    assert response.json()["message"] == "A guest with this email already exists"
+
+
+def test_unit_with_an_existing_name_returns_409(client, sample_unit_data):
+    client.post("/api/v1/units/", json=sample_unit_data)
+    response = client.post("/api/v1/units/", json={**sample_unit_data, "capacity": 4})
+    assert response.status_code == 409
+    assert response.json()["message"] == "A unit with this name already exists"
+
+
+def save_booking(db_session, booking, check_in, check_out):
+    """Insert straight into the database, because the API refuses dates in the past."""
+    reservation = Reservation(**{**booking, "check_in_date": future(check_in), "check_out_date": future(check_out)})
+    db_session.add(reservation)
+    db_session.commit()
+    return reservation.id
+
+
+def test_old_bookings_can_still_be_listed(client, db_session, sample_reservation_data):
+    old_id = save_booking(db_session, sample_reservation_data, -5, -2)
+    response = client.get("/api/v1/reservations/")
+    assert response.status_code == 200
+    assert [r["id"] for r in response.json()] == [old_id]
+
+
+def test_a_new_booking_in_the_past_is_refused(client, sample_reservation_data):
+    past = {**sample_reservation_data, "check_in_date": future(-1), "check_out_date": future(2)}
+    assert client.post("/api/v1/reservations/", json=past).status_code == 422
+
+
+def test_a_guest_who_already_arrived_can_stay_longer(client, db_session, sample_reservation_data):
+    stay_id = save_booking(db_session, sample_reservation_data, -1, 2)
+    # The client may send the unchanged check-in date too
+    body = {"check_in_date": future(-1), "check_out_date": future(4)}
+    response = client.put(f"/api/v1/reservations/{stay_id}", json=body)
+    assert response.status_code == 200
+    assert response.json()["check_out_date"] == future(4)
+
+
+def test_a_booking_cannot_be_moved_into_the_past(client, db_session, sample_reservation_data):
+    booking_id = save_booking(db_session, sample_reservation_data, 30, 34)
+    response = client.put(f"/api/v1/reservations/{booking_id}", json={"check_in_date": future(-3)})
+    assert response.status_code == 400
+    assert response.json()["message"] == "check_in_date cannot be in the past"
+    db_session.expire_all()
+    assert db_session.get(Reservation, booking_id).check_in_date.isoformat() == future(30)

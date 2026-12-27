@@ -38,6 +38,8 @@ class ReservationBase(BaseModel):
     check_in_date: date = Field(..., description="Date of check-in")
     check_out_date: date = Field(..., description="Date of check-out")
 
+class ReservationCreate(ReservationBase):
+    # These rules are only for new bookings. Saved bookings get old, and must stay readable.
     @model_validator(mode="after")
     def validate_dates(self):
         # 1. Enforce that check-out is strictly after check-in
@@ -49,9 +51,6 @@ class ReservationBase(BaseModel):
             raise ValueError("check_in_date cannot be in the past")
             
         return self
-
-class ReservationCreate(ReservationBase):
-    pass
 
 class ReservationUpdate(BaseModel):
     guest_id: Optional[int] = Field(None, gt=0)
