@@ -16,7 +16,23 @@ Splits traffic between v1 and v2, and rolls back a bad release.
 | `api.go` | HTTP API |
 | `tracing.go` | Adds the change to the trace of the incident |
 
-Go is not needed on your computer. Run the tests from the repo root:
+## Give v2 its traffic back
+
+After a rollback, v2 gets nothing. This gives it 10% again. Run it from the repo root:
+
+```powershell
+$token = ((Get-Content .env) -match '^CONTROLLER_TOKEN=')[0].Split('=', 2)[1]
+$now = Invoke-RestMethod http://127.0.0.1:8096/v1/canary
+$change = @{ v2_percent = 10; expected_version = $now.version; proposal_id = "by-hand-$(New-Guid)"; approved_by = 'me' }
+$headers = @{ Authorization = "Bearer $token"; 'Idempotency-Key' = "$(New-Guid)" }
+Invoke-RestMethod http://127.0.0.1:8096/v1/canary/weight -Method Post -Headers $headers -ContentType 'application/json' -Body ($change | ConvertTo-Json)
+```
+
+`expected_version` protects a change that somebody else made in the meantime: then the controller refuses with 409.
+
+## Tests
+
+Go is not needed on your computer. Run them from the repo root:
 
 ```powershell
 docker run --rm -v "${PWD}/controller:/src" -v go-mod:/go/pkg/mod -w /src golang:1.26-alpine go test ./...
