@@ -6,11 +6,29 @@ from app.models import models
 from app.schemas import schemas
 from app.email.email_service import EmailService
 
+# Postgres error codes
+UNIQUE_VIOLATION = "23505"
+EXCLUSION_VIOLATION = "23P01"
+
+GUEST_EXISTS = "A guest with this email already exists"
+UNIT_EXISTS = "A unit with this name already exists"
+ALREADY_RESERVED = "Unit is already reserved for these dates"
+
+def commit_or_conflict(db: Session, error_code: str, message: str):
+    """Commit. If the database refuses with this error code, report a normal conflict."""
+    try:
+        db.commit()
+    except IntegrityError as e:
+        db.rollback()
+        if getattr(e.orig, "pgcode", None) == error_code:
+            raise ValueError(message) from e
+        raise
+
 # Guest CRUD operations
 def create_guest(db: Session, guest: schemas.GuestCreate):
     db_guest = models.Guest(**guest.model_dump())
     db.add(db_guest)
-    db.commit()
+    commit_or_conflict(db, UNIQUE_VIOLATION, GUEST_EXISTS)
     db.refresh(db_guest)
     return db_guest
 
@@ -24,7 +42,7 @@ def get_guest(db: Session, guest_id: int):
 def create_unit(db: Session, unit: schemas.UnitCreate):
     db_unit = models.Unit(**unit.model_dump())
     db.add(db_unit)
-    db.commit()
+    commit_or_conflict(db, UNIQUE_VIOLATION, UNIT_EXISTS)
     db.refresh(db_unit)
     return db_unit
 
@@ -35,19 +53,6 @@ def get_unit(db: Session, unit_id: int):
     return db.query(models.Unit).filter(models.Unit.id == unit_id).first()
 
 # Reservation CRUD operations
-ALREADY_RESERVED = "Unit is already reserved for these dates"
-EXCLUSION_VIOLATION = "23P01"  # Postgres error code
-
-def commit_reservation(db: Session):
-    """Commit, and report the database's own double-booking check as a normal conflict."""
-    try:
-        db.commit()
-    except IntegrityError as e:
-        db.rollback()
-        if getattr(e.orig, "pgcode", None) == EXCLUSION_VIOLATION:
-            raise ValueError(ALREADY_RESERVED) from e
-        raise
-
 def has_overlapping_reservation(db: Session, unit_id: int, check_in: date, check_out: date, exclude_reservation_id: Optional[int] = None):
     query = db.query(models.Reservation).filter(
         models.Reservation.unit_id == unit_id,
@@ -87,7 +92,7 @@ def create_reservation(db: Session, reservation: schemas.ReservationCreate):
     # 4. Insert reservation and commit transaction (releasing the lock)
     db_reservation = models.Reservation(**reservation.model_dump())
     db.add(db_reservation)
-    commit_reservation(db)
+    commit_or_conflict(db, EXCLUSION_VIOLATION, ALREADY_RESERVED)
     db.refresh(db_reservation)
     return db_reservation
 
@@ -122,6 +127,10 @@ def update_reservation(db: Session, reservation_id: int, reservation_update: sch
         if check_out <= check_in:
             raise ValueError("check_out_date must be strictly after check_in_date")
         
+        # Only a changed check-in must be in the future. A guest who already arrived can stay longer.
+        if check_in != db_reservation.check_in_date and check_in < date.today():
+            raise ValueError("check_in_date cannot be in the past")
+        
         # 2. Lock the target unit, the same lock that create_reservation takes
         unit = db.query(models.Unit).filter(models.Unit.id == unit_id).with_for_update().first()
         if not unit:
@@ -141,7 +150,7 @@ def update_reservation(db: Session, reservation_id: int, reservation_update: sch
     for key, value in update_data.items():
         setattr(db_reservation, key, value)
     
-    commit_reservation(db)
+    commit_or_conflict(db, EXCLUSION_VIOLATION, ALREADY_RESERVED)
     db.refresh(db_reservation)
     return db_reservation
 
