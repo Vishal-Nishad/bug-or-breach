@@ -8,17 +8,15 @@ import uuid
 import time
 import logging
 
+from app.logging_config import configure_logging, request_id_var
 from app.api.endpoints import router
 from app.database.database import engine, Base
 from app.email.email_service import EmailService
 from app.worker import celery_app
-from app.metrics import metrics_middleware
+from app.metrics import metrics_middleware, publish_zeros
 
 # ----------------- Structured Logging -----------------
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s"
-)
+configure_logging()
 logger = logging.getLogger("booking-api")
 
 # Create database tables
@@ -58,17 +56,25 @@ async def request_id_and_logging_middleware(request: Request, call_next):
     request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
     request.state.request_id = request_id
     
-    logger.info(f"[{request_id}] --> {request.method} {request.url.path}")
+    request_id_var.set(request_id)
+    
+    def log_fields(status: int) -> dict:
+        return {
+            "method": request.method,
+            "path": request.url.path,
+            "status": status,
+            "duration_ms": round((time.time() - start_time) * 1000, 2),
+        }
     
     try:
         response = await call_next(request)
-    except Exception as exc:
-        duration_ms = round((time.time() - start_time) * 1000, 2)
-        logger.error(f"[{request_id}] <X- UNHANDLED ERROR in {duration_ms}ms: {exc}")
-        raise exc
-        
-    duration_ms = round((time.time() - start_time) * 1000, 2)
-    logger.info(f"[{request_id}] <-- {request.method} {request.url.path} {response.status_code} ({duration_ms}ms)")
+    except Exception:
+        logger.exception("request crashed", extra=log_fields(500))
+        raise
+    
+    # Prometheus reads /metrics every few seconds. That is not user traffic.
+    if request.url.path != "/metrics":
+        logger.info("request finished", extra=log_fields(response.status_code))
     
     # Inject X-Request-ID into outgoing response headers
     response.headers["X-Request-ID"] = request_id
@@ -87,6 +93,8 @@ email_service = EmailService()
 @app.get("/")
 async def root():
     return {"message": "Welcome to the Reservation System API"}
+
+publish_zeros(app.routes)
 
 # ----------------- Standardized Error Handlers -----------------
 

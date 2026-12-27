@@ -3,18 +3,18 @@ from app.email.email_service import EmailService
 import os
 import asyncio
 
-# Initialize Celery
+# Initialize Celery. It has no result backend on purpose: nothing reads the results,
+# and with one in Redis, a saved booking hangs when Redis is down. Celery also reads
+# the CELERY_RESULT_BACKEND variable by itself, so do not set it.
 celery_app = Celery(
     'reservations',
-    broker=os.getenv('CELERY_BROKER_URL', 'amqp://admin:admin@rabbitmq:5672//'),
-    backend=os.getenv('CELERY_RESULT_BACKEND', 'redis://redis:6379/0')
+    broker=os.getenv('CELERY_BROKER_URL', 'amqp://admin:admin@rabbitmq:5672//')
 )
 
 # Configure Celery
 celery_app.conf.update(
     task_serializer='json',
     accept_content=['json'],
-    result_serializer='json',
     timezone='UTC',
     enable_utc=True,
 )

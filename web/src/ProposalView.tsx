@@ -22,7 +22,9 @@ const REPORT = {
   not_measured: "The agent could not measure whether it helped",
 };
 
-export const words = (name: string) => name.replaceAll("_", " ");
+const words = (name: string) => name.replaceAll("_", " ");
+export const cause = ({ root_cause, component }: Proposal["diagnosis"]) =>
+  words(root_cause) + (component === "none" ? "" : `: ${component}`); // "traffic: none" reads like "no traffic"
 const clock = (at: string) => new Date(at).toLocaleTimeString([], { hour12: false });
 
 export function timeLeft(expires: string, now: number): string {
@@ -37,7 +39,7 @@ export function ProposalView({ proposal, now, csrf, onChange }: Props) {
   return (
     <article>
       <p className={`status ${proposal.status}`}>{STATUS[proposal.status]}</p>
-      <h1>{words(diagnosis.root_cause)}: {diagnosis.component}</h1>
+      <h1>{cause(diagnosis)}</h1>
       <p className="quiet">
         Alert: “{proposal.alert}” The agent's confidence is {diagnosis.confidence}.
       </p>
