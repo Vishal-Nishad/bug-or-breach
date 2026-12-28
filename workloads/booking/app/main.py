@@ -4,16 +4,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import PlainTextResponse, JSONResponse
 from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
 from datetime import datetime, timezone
-import uuid
-import time
 import logging
 
-from app.logging_config import configure_logging, request_id_var
+from app.logging_config import configure_logging
 from app.api.endpoints import router
 from app.database.database import engine, Base
-from app.email.email_service import EmailService
-from app.worker import celery_app
-from app.metrics import metrics_middleware, publish_zeros
+from app.metrics import publish_zeros
+from app.middleware import RequestRecorder
 
 # ----------------- Structured Logging -----------------
 configure_logging()
@@ -42,43 +39,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ----------------- Middlewares -----------------
-
-# 1. Prometheus Metrics Middleware
-app.middleware("http")(metrics_middleware)
-
-# 2. X-Request-ID & Request Tracing Middleware
-@app.middleware("http")
-async def request_id_and_logging_middleware(request: Request, call_next):
-    start_time = time.time()
-    
-    # Grab X-Request-ID from incoming request (from Nginx), or generate a fresh UUID
-    request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
-    request.state.request_id = request_id
-    
-    request_id_var.set(request_id)
-    
-    def log_fields(status: int) -> dict:
-        return {
-            "method": request.method,
-            "path": request.url.path,
-            "status": status,
-            "duration_ms": round((time.time() - start_time) * 1000, 2),
-        }
-    
-    try:
-        response = await call_next(request)
-    except Exception:
-        logger.exception("request crashed", extra=log_fields(500))
-        raise
-    
-    # Prometheus reads /metrics every few seconds. That is not user traffic.
-    if request.url.path != "/metrics":
-        logger.info("request finished", extra=log_fields(response.status_code))
-    
-    # Inject X-Request-ID into outgoing response headers
-    response.headers["X-Request-ID"] = request_id
-    return response
+app.add_middleware(RequestRecorder)
 
 # ----------------- Core Routes -----------------
 
@@ -87,8 +48,6 @@ async def metrics():
     return PlainTextResponse(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 app.include_router(router, prefix="/api/v1")
-
-email_service = EmailService()
 
 @app.get("/")
 async def root():

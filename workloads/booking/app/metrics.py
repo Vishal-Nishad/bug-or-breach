@@ -1,6 +1,5 @@
 from fastapi.routing import APIRoute
 from prometheus_client import Counter, Histogram, Gauge, start_http_server
-import time
 from typing import Dict, Any
 
 from app.version import VERSION
@@ -80,16 +79,16 @@ CELERY_TASK_TIME = Histogram(
 def start_metrics_server(port: int = 8001):
     start_http_server(port)
 
-def endpoint_name(request) -> str:
+def endpoint_name(scope: dict) -> str:
     """The route pattern, such as /reservations/{reservation_id}, not the real path.
     Otherwise every ID, and every address a bot tries, would become a new metric."""
-    route = request.scope.get("route")
+    route = scope.get("route")
     return route.path if route else "unmatched"
 
-def record_request(request, status: int, start_time: float) -> None:
-    endpoint = endpoint_name(request)
-    REQUEST_COUNT.labels(method=request.method, endpoint=endpoint, status=status, version=VERSION).inc()
-    REQUEST_LATENCY.labels(method=request.method, endpoint=endpoint, version=VERSION).observe(time.time() - start_time)
+def record_request(scope: dict, status: int, seconds: float) -> None:
+    endpoint = endpoint_name(scope)
+    REQUEST_COUNT.labels(method=scope["method"], endpoint=endpoint, status=status, version=VERSION).inc()
+    REQUEST_LATENCY.labels(method=scope["method"], endpoint=endpoint, version=VERSION).observe(seconds)
 
 def publish_zeros(routes) -> None:
     """Show every route's counters as 0 from the start. Without this, a counter first
@@ -101,18 +100,3 @@ def publish_zeros(routes) -> None:
             REQUEST_LATENCY.labels(method=method, endpoint=route.path, version=VERSION)
             for status in (200, 500):
                 REQUEST_COUNT.labels(method=method, endpoint=route.path, status=status, version=VERSION)
-
-# Middleware to track requests
-async def metrics_middleware(request, call_next):
-    # Prometheus reading this page is not user traffic
-    if request.url.path == "/metrics":
-        return await call_next(request)
-    
-    start_time = time.time()
-    try:
-        response = await call_next(request)
-    except Exception:
-        record_request(request, 500, start_time)
-        raise
-    record_request(request, response.status_code, start_time)
-    return response
