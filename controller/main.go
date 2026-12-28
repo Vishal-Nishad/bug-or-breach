@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -71,6 +72,13 @@ func run() error {
 	defer stop()
 	rule := &Rule{Mode: mode, Prometheus: env("PROMETHEUS_URL", "http://prometheus:9090"), HTTP: client, Canary: canary}
 	go rule.Run(ctx, every)
+	if brokers := os.Getenv("KAFKA_BROKERS"); brokers != "" {
+		publisher, err := newPublisher(canary, strings.Split(brokers, ","))
+		if err != nil {
+			return err
+		}
+		go publisher.Run(ctx, 30*time.Second)
+	}
 
 	server := &http.Server{Handler: newAPI(canary, rule, token),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 40 * time.Second}
