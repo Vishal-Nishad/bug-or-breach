@@ -9,8 +9,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 const (
@@ -20,6 +23,7 @@ const (
 
 // Event is something that changed: the traffic split, or a version that started.
 type Event struct {
+	ID         string    `json:"id,omitempty"` // in Kafka, a receiver uses it to ignore repeats
 	At         time.Time `json:"at"`
 	Type       string    `json:"type"` // "traffic" or "start"
 	Version    string    `json:"version,omitempty"`
@@ -40,7 +44,8 @@ type savedReply struct {
 type state struct {
 	V2Percent int                   `json:"v2_percent"`
 	Version   int                   `json:"version"`
-	Events    []Event               `json:"events"` // oldest first
+	Events    []Event               `json:"events"`           // oldest first
+	Unsent    []Event               `json:"unsent,omitempty"` // Kafka does not have these yet
 	Replies   map[string]savedReply `json:"replies"`
 }
 
@@ -80,11 +85,12 @@ type Canary struct {
 	file     string
 	proxy    Proxy
 	now      func() time.Time
+	News     chan struct{} // tells the publisher that there is a new event
 }
 
 // NewCanary loads the saved state. The state file is the truth, so the split in Nginx is set from it.
 func NewCanary(file string, proxy Proxy) (*Canary, error) {
-	c := &Canary{file: file, proxy: proxy, now: time.Now, state: state{V2Percent: 10, Version: 1}}
+	c := &Canary{file: file, proxy: proxy, now: time.Now, News: make(chan struct{}, 1), state: state{V2Percent: 10, Version: 1}}
 	data, err := os.ReadFile(file)
 	switch {
 	case errors.Is(err, os.ErrNotExist): // the first start
@@ -224,7 +230,25 @@ func (c *Canary) RecordStart(version string, at time.Time) error {
 	return err
 }
 
+// Unsent gives the events that Kafka does not have yet, oldest first.
+func (c *Canary) Unsent() []Event {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return slices.Clone(c.state.Unsent)
+}
+
+// Sent forgets an event that Kafka has now.
+func (c *Canary) Sent(id string) error {
+	_, err := c.update(func(s *state) Status {
+		s.Unsent = slices.DeleteFunc(slices.Clone(s.Unsent), func(e Event) bool { return e.ID == id })
+		return Status{}
+	})
+	return err
+}
+
 func (s *state) add(e Event) {
+	e.ID = uuid.NewString()
+	s.Unsent = append(slices.Clone(s.Unsent), e)
 	// A start is noticed a little later than it happened, so put it in the right place
 	i := len(s.Events)
 	for i > 0 && s.Events[i-1].At.After(e.At) {
@@ -255,6 +279,12 @@ func (c *Canary) update(change func(*state) Status) (Status, error) {
 		return Status{}, fmt.Errorf("the change was made but could not be saved: %w", err)
 	}
 	c.state = next
+	if len(next.Unsent) > 0 {
+		select {
+		case c.News <- struct{}{}:
+		default: // the publisher already knows
+		}
+	}
 	return reply, nil
 }
 
