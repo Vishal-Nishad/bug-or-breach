@@ -19,17 +19,12 @@ x-booking: &booking
     - app-network
   restart: unless-stopped
 
+# It needs no RabbitMQ and no Kafka: messages go into the outbox table, and outbox-relay sends them
 x-booking-env: &booking-env
-  DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-booking_dev_only_change_me}@postgres:5432/${POSTGRES_DB:-reservations}
-  CELERY_BROKER_URL: amqp://${RABBITMQ_DEFAULT_USER:-booking_admin}:${RABBITMQ_DEFAULT_PASS:-booking_rabbit_dev_password}@rabbitmq:5672//
-  SMTP_HOST: mailhog
-  SMTP_PORT: "1025"
-  FROM_EMAIL: noreply@example.com
+  DATABASE_URL: &booking-db postgresql+psycopg2://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-booking_dev_only_change_me}@postgres:5432/${POSTGRES_DB:-reservations}
 
 x-booking-needs: &booking-needs
   postgres:
-    condition: service_healthy
-  rabbitmq:
     condition: service_healthy
   redis:
     condition: service_healthy
@@ -201,14 +196,16 @@ services:
       # advisory: only advises a rollback. auto: rolls back a clear failure by itself.
       CANARY_MODE: ${CANARY_MODE:-advisory}
       CONTROLLER_TOKEN: ${CONTROLLER_TOKEN:-controller_dev_only_change_me}
+      KAFKA_BROKERS: kafka:9092  # it works without Kafka, and sends the events later
     volumes:
       - canary_split:/split
       - canary_state:/state
     stop_grace_period: 30s  # a running change needs up to 20 seconds. Without one, it stops at once
-    # It can reach Nginx and Prometheus, but not the database, Redis or the app
+    # It can reach Nginx, Prometheus and Kafka, but not the database, Redis or the app
     networks:
       - control
       - evidence
+      - events
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -419,13 +416,40 @@ services:
       app:
         condition: service_healthy
 
-  # Celery worker: asynchronous tasks
+  # Outbox relay: takes the messages that were saved with a booking, and gives emails to RabbitMQ and events to Kafka
+  outbox-relay:
+    build:
+      context: ./workloads/booking
+      dockerfile: Dockerfile.worker
+    command: ["python", "-m", "app.relay"]
+    init: true  # so that it ends at once on `docker compose stop`
+    environment:
+      DATABASE_URL: *booking-db
+      CELERY_BROKER_URL: &celery-broker amqp://${RABBITMQ_DEFAULT_USER:-booking_admin}:${RABBITMQ_DEFAULT_PASS:-booking_rabbit_dev_password}@rabbitmq:5672//
+      KAFKA_BROKERS: kafka:9092
+    # It waits for its brokers by itself. If one is down, it still serves the other
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+      kafka:
+        condition: service_started
+    networks:
+      - app-network
+      - events
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # Celery worker: sends the emails
   celery_worker:
     build:
       context: ./workloads/booking
       dockerfile: Dockerfile.worker
     environment:
-      CELERY_BROKER_URL: amqp://${RABBITMQ_DEFAULT_USER:-booking_admin}:${RABBITMQ_DEFAULT_PASS:-booking_rabbit_dev_password}@rabbitmq:5672//
+      CELERY_BROKER_URL: *celery-broker
       SMTP_HOST: mailhog
       SMTP_PORT: "1025"
       FROM_EMAIL: noreply@example.com
@@ -450,7 +474,7 @@ services:
     ports:
       - "5556:5555"
     environment:
-      CELERY_BROKER_URL: amqp://${RABBITMQ_DEFAULT_USER:-booking_admin}:${RABBITMQ_DEFAULT_PASS:-booking_rabbit_dev_password}@rabbitmq:5672//
+      CELERY_BROKER_URL: *celery-broker
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -492,6 +516,64 @@ services:
     networks:
       - traces
     mem_limit: 512m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # Kafka: the history of events, which can be read again. One broker, so it is not highly available
+  kafka:
+    image: apache/kafka:4.4.0
+    environment:
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx256m
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"  # see infra/kafka/create-topics.sh
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    # It has no login. Only the services that write or read events are in this network, and never the agent
+    networks:
+      - events
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "9092"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 768m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # Kafka topics: a job that runs at every start and ends
+  kafka-topics:
+    image: apache/kafka:4.4.0
+    command: ["bash", "/create-topics.sh"]
+    volumes:
+      - ./infra/kafka/create-topics.sh:/create-topics.sh:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - events
+    mem_limit: 512m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.12.0
+    command: ["--kafka.server=kafka:9092"]
+    depends_on:
+      - kafka
+    networks:
+      - app-network
+      - events
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -589,6 +671,7 @@ volumes:
   canary_state:
   jaeger_data:
   runbooks_data:
+  kafka_data:
 
 networks:
   app-network:
@@ -607,6 +690,9 @@ networks:
     driver: bridge
   # The database of the agent
   agent-data:
+    driver: bridge
+  # Kafka, and the services that write or read its events
+  events:
     driver: bridge
   # The search index of the runbooks. Only the MCP server and the job that builds the index. There is no way from here
   # to the internet

@@ -102,6 +102,7 @@ components:
       type: object
       required: [at, type]
       properties:
+        id: { type: string, description: The same ID as in the Kafka topic releases.events }
         at: { type: string, format: date-time }
         type: { type: string, enum: [traffic, start] }
         version: { type: string, enum: [v1, v2], description: Only for a start }

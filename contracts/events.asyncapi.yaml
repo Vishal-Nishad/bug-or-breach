@@ -1,0 +1,100 @@
+asyncapi: 3.0.0
+info:
+  title: Events of BugOrBreach
+  version: 1.0.0
+  description: >
+    What the services write to Kafka. Every message is a CloudEvent 1.0 in JSON.
+    A message can arrive twice, always with the same `id`, so a reader must ignore repeats.
+    Messages with the same key stay in order. No message has a name, an address or another private detail.
+defaultContentType: application/cloudevents+json
+channels:
+  bookings:
+    address: bookings.events
+    description: The booking app writes them through its outbox. The key is the ID of the reservation
+    messages:
+      bookingCreated: { $ref: "#/components/messages/bookingCreated" }
+      bookingChanged: { $ref: "#/components/messages/bookingChanged" }
+  releases:
+    address: releases.events
+    description: The canary controller writes them. The key is always `booking`, the service that is released
+    messages:
+      releaseStarted: { $ref: "#/components/messages/releaseStarted" }
+      trafficChanged: { $ref: "#/components/messages/trafficChanged" }
+operations:
+  sendBookings: { action: send, channel: { $ref: "#/channels/bookings" } }
+  sendReleases: { action: send, channel: { $ref: "#/channels/releases" } }
+components:
+  messages:
+    bookingCreated:
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              source: { const: /booking }
+              type: { const: bugorbreach.booking.created.v1 }
+              data: { $ref: "#/components/schemas/Booking" }
+    bookingChanged:
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              source: { const: /booking }
+              type: { const: bugorbreach.booking.changed.v1 }
+              data: { $ref: "#/components/schemas/Booking" }
+    releaseStarted:
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              source: { const: /controller }
+              type: { const: bugorbreach.release.started.v1 }
+              data:
+                type: object
+                description: This version started. It can be a new release or only a restart
+                required: [app_version]
+                properties:
+                  app_version: { type: string, enum: [v1, v2] }
+                additionalProperties: false
+    trafficChanged:
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              source: { const: /controller }
+              type: { const: bugorbreach.traffic.changed.v1 }
+              data:
+                type: object
+                description: The share of the requests that go to v2
+                required: [from_percent, to_percent, by]
+                properties:
+                  from_percent: { type: integer, minimum: 0, maximum: 100 }
+                  to_percent: { type: integer, minimum: 0, maximum: 100 }
+                  by: { type: string, enum: [human, automatic rule] }
+                  proposal_id: { type: string, description: Only if a person approved it }
+                additionalProperties: false
+  schemas:
+    CloudEvent:
+      type: object
+      required: [specversion, id, source, type, time, datacontenttype, data]
+      properties:
+        specversion: { const: "1.0" }
+        id: { type: string, format: uuid }
+        source: { type: string }
+        type: { type: string }
+        time: { type: string, format: date-time }
+        datacontenttype: { const: application/json }
+        data: { type: object }
+      additionalProperties: false
+    Booking:
+      type: object
+      description: The whole booking after the change, not only what is different
+      required: [reservation_id, guest_id, unit_id, check_in_date, check_out_date, status, app_version]
+      properties:
+        reservation_id: { type: integer }
+        guest_id: { type: integer }
+        unit_id: { type: integer }
+        check_in_date: { type: string, format: date }
+        check_out_date: { type: string, format: date }
+        status: { type: string }
+        app_version: { type: string, description: The version of the app that made this change }
+      additionalProperties: false
