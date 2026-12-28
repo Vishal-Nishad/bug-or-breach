@@ -1,3 +1,5 @@
+import json
+import logging
 import os
 
 import pytest
@@ -20,6 +22,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.api import endpoints
 from app.database.database import Base, engine
+from app.logging_config import JsonFormatter
 from app.main import app
 from app.models.models import Guest, Unit
 from app.utils.cache import redis_client
@@ -40,7 +43,7 @@ def clean_redis():
 def sent_tasks(monkeypatch):
     """Record email tasks instead of putting them in the real queue."""
     tasks = []
-    monkeypatch.setattr(celery_app, "send_task", lambda name, args=None, **kw: tasks.append((name, args)))
+    monkeypatch.setattr(celery_app, "send_task", lambda name, args, task_id, **kw: tasks.append((name, args, task_id)))
     return tasks
 
 
@@ -111,3 +114,19 @@ def sample_reservation_data(db_session, sample_guest_data, sample_unit_data):
         "check_in_date": future(30),
         "check_out_date": future(34)
     }
+
+@pytest.fixture
+def log_lines():
+    """Collect what the app would print, one parsed JSON object per line."""
+    lines = []
+
+    class Collect(logging.Handler):
+        def emit(self, record):
+            lines.append(json.loads(self.format(record)))
+
+    handler = Collect()
+    handler.setFormatter(JsonFormatter())
+    logger = logging.getLogger("booking-api")
+    logger.addHandler(handler)
+    yield lines
+    logger.removeHandler(handler)

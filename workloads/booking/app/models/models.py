@@ -1,5 +1,8 @@
-from sqlalchemy import DDL, Column, Integer, String, Date, ForeignKey, Boolean, Text, event, func, text
-from sqlalchemy.dialects.postgresql import ExcludeConstraint
+import uuid
+
+from sqlalchemy import (DDL, BigInteger, Boolean, Column, Date, DateTime, ForeignKey, Identity, Index, Integer, String, Text,
+                        event, func, text)
+from sqlalchemy.dialects.postgresql import JSONB, UUID, ExcludeConstraint
 from sqlalchemy.orm import relationship
 from app.database.database import Base
 
@@ -48,4 +51,16 @@ class Reservation(Base):
     created_at = Column(Date, server_default=func.current_date())
     
     guest = relationship("Guest", back_populates="reservations")
-    unit = relationship("Unit", back_populates="reservations") 
+    unit = relationship("Unit", back_populates="reservations")
+
+class OutboxMessage(Base):
+    """A message that still has to be sent. It is deleted when the broker has it, so usually this table is almost empty."""
+    __tablename__ = "outbox"
+    __table_args__ = (Index("outbox_next", "destination", "position"),)
+    
+    position = Column(BigInteger, Identity(), primary_key=True)  # the order of sending
+    id = Column(UUID(as_uuid=True), nullable=False, default=uuid.uuid4)
+    destination = Column(String(50), nullable=False)
+    key = Column(String(100), nullable=False)
+    body = Column(JSONB, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())

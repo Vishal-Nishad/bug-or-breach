@@ -13,7 +13,8 @@ class EmailService:
         self.smtp_password = os.getenv("SMTP_PASSWORD", "")
         self.from_email = os.getenv("FROM_EMAIL", "reservations@example.com")
 
-    async def send_email(self, to_email: str, subject: str, template_name: str, context: Dict[str, Any]):
+    async def send_email(self, to_email: str, subject: str, template_name: str, context: Dict[str, Any],
+                         message_id: str):
         """Send an email using a template."""
         # Load email template
         template_path = os.path.join(os.path.dirname(__file__), "templates", f"{template_name}.html")
@@ -28,6 +29,8 @@ class EmailService:
         message["From"] = self.from_email
         message["To"] = to_email
         message["Subject"] = subject
+        # The same job can run twice. With the same ID, a mail program can see that it is the same email
+        message["Message-ID"] = f"<{message_id}@{self.from_email.partition('@')[2]}>"
 
         # Attach HTML content
         message.attach(MIMEText(html_content, "html"))

@@ -5,7 +5,6 @@ from datetime import date
 from app.database.database import SessionLocal
 from app.crud import crud
 from app.schemas import schemas
-from app.worker import celery_app
 from app.utils.cache import get_cached_units, set_cached_units, invalidate_units_cache
 from app.utils.idempotency import check_idempotency, save_idempotent_response, clear_idempotency_key
 
@@ -84,18 +83,6 @@ def create_reservation(
         with SessionLocal() as db:
             db_reservation = crud.create_reservation(db=db, reservation=reservation)
             response = schemas.ReservationResponse.model_validate(db_reservation)
-            email_data = {
-                "to_email": db_reservation.guest.email,
-                "subject": "Reservation Confirmation",
-                "template_name": "reservation_confirmation",
-                "context": {
-                    "guest_name": db_reservation.guest.name,
-                    "unit_name": db_reservation.unit.name,
-                    "check_in_date": reservation.check_in_date.strftime("%Y-%m-%d"),
-                    "check_out_date": reservation.check_out_date.strftime("%Y-%m-%d"),
-                    "reservation_id": db_reservation.id
-                }
-            }
     except ValueError as e:
         if idempotency_key:
             clear_idempotency_key(idempotency_key)
@@ -112,9 +99,7 @@ def create_reservation(
     if idempotency_key:
         save_idempotent_response(idempotency_key, response.model_dump(mode="json"))
 
-    # 5. Send confirmation email through Celery
-    celery_app.send_task('send_reservation_email', args=[email_data])
-
+    # The confirmation email is in the outbox now, and the relay sends it
     return response
 
 @router.get("/reservations/", response_model=List[schemas.ReservationResponse])

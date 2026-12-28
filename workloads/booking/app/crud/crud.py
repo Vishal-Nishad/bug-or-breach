@@ -1,10 +1,12 @@
+from contextlib import contextmanager
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import date
+from app import outbox
 from app.models import models
 from app.schemas import schemas
-from app.email.email_service import EmailService
 
 # Postgres error codes
 UNIQUE_VIOLATION = "23505"
@@ -14,15 +16,20 @@ GUEST_EXISTS = "A guest with this email already exists"
 UNIT_EXISTS = "A unit with this name already exists"
 ALREADY_RESERVED = "Unit is already reserved for these dates"
 
-def commit_or_conflict(db: Session, error_code: str, message: str):
-    """Commit. If the database refuses with this error code, report a normal conflict."""
+@contextmanager
+def or_conflict(db: Session, error_code: str, message: str):
+    """If the database refuses a change with this error code, report a normal conflict."""
     try:
-        db.commit()
+        yield
     except IntegrityError as e:
         db.rollback()
         if getattr(e.orig, "pgcode", None) == error_code:
             raise ValueError(message) from e
         raise
+
+def commit_or_conflict(db: Session, error_code: str, message: str):
+    with or_conflict(db, error_code, message):
+        db.commit()
 
 # Guest CRUD operations
 def create_guest(db: Session, guest: schemas.GuestCreate):
@@ -89,10 +96,14 @@ def create_reservation(db: Session, reservation: schemas.ReservationCreate):
     if has_overlapping_reservation(db, reservation.unit_id, reservation.check_in_date, reservation.check_out_date):
         raise ValueError(ALREADY_RESERVED)
     
-    # 4. Insert reservation and commit transaction (releasing the lock)
+    # 4. Insert the reservation and its messages, and commit them together (releasing the lock)
     db_reservation = models.Reservation(**reservation.model_dump())
     db.add(db_reservation)
-    commit_or_conflict(db, EXCLUSION_VIOLATION, ALREADY_RESERVED)
+    with or_conflict(db, EXCLUSION_VIOLATION, ALREADY_RESERVED):
+        db.flush()  # gives the reservation its ID
+        outbox.add_event(db, "created", db_reservation)
+        outbox.add_confirmation_email(db, db_reservation, guest, unit)
+        db.commit()
     db.refresh(db_reservation)
     return db_reservation
 
@@ -150,35 +161,7 @@ def update_reservation(db: Session, reservation_id: int, reservation_update: sch
     for key, value in update_data.items():
         setattr(db_reservation, key, value)
     
+    outbox.add_event(db, "changed", db_reservation)
     commit_or_conflict(db, EXCLUSION_VIOLATION, ALREADY_RESERVED)
     db.refresh(db_reservation)
     return db_reservation
-
-def cancel_reservation(db: Session, reservation_id: int):
-    db_reservation = db.query(models.Reservation).filter(models.Reservation.id == reservation_id).first()
-    if not db_reservation:
-        raise ValueError("Reservation not found")
-    
-    # Cambiar el estado de la reservación a "cancelada"
-    db_reservation.status = "cancelled"
-    
-    db.commit()
-    db.refresh(db_reservation)
-    
-    # Enviar correo de confirmación
-    email_service = EmailService()
-    context = {
-        "guest_name": db_reservation.guest.name,
-        "unit_name": db_reservation.unit.name,
-        "check_in_date": db_reservation.check_in_date,
-        "check_out_date": db_reservation.check_out_date,
-        "reservation_id": db_reservation.id
-    }
-    email_service.send_email(
-        to_email=db_reservation.guest.email,
-        subject="Reservation Cancelled",
-        template_name="reservation_cancellation",
-        context=context
-    )
-    
-    return db_reservation 
