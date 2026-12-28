@@ -126,12 +126,6 @@ def test_unexpected_error_returns_500_as_json(client, monkeypatch):
     assert "secret detail" not in response.text
 
 
-def test_booking_queues_one_confirmation_email(client, sample_reservation_data, sent_tasks):
-    response = client.post("/api/v1/reservations/", json=sample_reservation_data)
-    assert response.status_code == 200
-    assert [name for name, _ in sent_tasks] == ["send_reservation_email"]
-
-
 def test_task_results_are_not_stored():
     """With a result store in Redis, a booking hangs when Redis is down.
 

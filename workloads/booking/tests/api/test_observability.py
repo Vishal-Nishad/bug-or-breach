@@ -10,23 +10,6 @@ from app.logging_config import JsonFormatter
 from app.utils import cache
 
 
-@pytest.fixture
-def log_lines():
-    """Collect what the app would print, one parsed JSON object per line."""
-    lines = []
-
-    class Collect(logging.Handler):
-        def emit(self, record):
-            lines.append(json.loads(self.format(record)))
-
-    handler = Collect()
-    handler.setFormatter(JsonFormatter())
-    logger = logging.getLogger("booking-api")
-    logger.addHandler(handler)
-    yield lines
-    logger.removeHandler(handler)
-
-
 def requests_total(**labels):
     return REGISTRY.get_sample_value("reservation_api_requests_total", labels) or 0
 
