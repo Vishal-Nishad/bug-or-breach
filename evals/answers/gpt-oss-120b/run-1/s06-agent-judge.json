@@ -1,0 +1,38 @@
+{
+ "22d1f8ca5b069727c84cd8add6849e658a17748544e5d39116a97d6ba6b2e0ea": {
+  "reply": {
+   "id": "chatcmpl-a7255a0e-8fe0-4852-ac42-bdd38c5c4b4a",
+   "object": "chat.completion",
+   "created": 1798515059,
+   "model": "qwen/qwen3.8-27b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"claims\": [{\"number\": 1, \"reason\": \"The measurement ev_1 explicitly lists the 'now' values for v1 and v2. The claim accurately reports v1's requests (2391), server_error_percent (0.0), client_error_percent (0.2), median_ms (8), and p95_ms (40). It also accurately reports v2's requests (266), server_error_percent (0.0), client_error_percent (0.0), median_ms (8), and p95_ms (36). All values match the measurement exactly.\", \"supported\": true}, {\"number\": 2, \"reason\": \"The measurement ev_2 explicitly lists the status of rabbitmq. The claim accurately reports rabbitmq's reachable_now as false and reachable_percent as 0.0, which matches the measurement exactly.\", \"supported\": true}]}"
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.054159639,
+    "prompt_tokens": 790,
+    "prompt_time": 0.05413464,
+    "completion_tokens": 210,
+    "completion_time": 0.441499232,
+    "total_tokens": 1000,
+    "total_time": 0.495633872
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_a1293f40b5",
+   "x_groq": {
+    "id": "req_01mazxktn9e7ssg87g9gmrmctv",
+    "seed": 1197968186
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.81
+ }
+}

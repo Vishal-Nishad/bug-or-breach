@@ -1,0 +1,42 @@
+{
+ "2bef4054a49d8beac8ed935c96aa9ff25d43817a619f4802b68179a84dfccd12": {
+  "reply": {
+   "id": "chatcmpl-3816b3f2-3aca-4c59-a5b1-e2f499274aae",
+   "object": "chat.completion",
+   "created": 1798493244,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"traffic\",\n  \"component\": \"booking-v1\",\n  \"confidence\": \"medium\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_2\",\n      \"claim\": \"requests per second for v1 jumped from ~13 to 124.71 at 21:24:55\"\n    },\n    {\n      \"id\": \"ev_3\",\n      \"claim\": \"p95_ms for v1 rose to 3644 at 21:24:55 after being ~21 earlier\"\n    },\n    {\n      \"id\": \"ev_1\",\n      \"claim\": \"median_ms for v1 increased to 1635 in the last 3 minutes (previously 84)\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_5\"\n    }\n  ],\n  \"action\": \"rate_limit\"\n}",
+      "reasoning": "We need output JSON. Identify root cause: v1 latency spikes p95 huge at 21:22-24. v2 fine. Traffic increased sharply at 21:22 for both versions. Likely traffic surge causing load on v1 leading to latency. But v2 handles fine, maybe v1 is slower. Could be bad_release of v1? but v1 is stable. Traffic cause fits. So root_cause traffic, component booking-v1? action rate_limit. confidence medium. Evidence: ev_2 requests per second spike, ev_3 p95 spike, ev_1 median ms increase for v1. ruled_out: bad_release (v2 fine), dependency (ev_5 shows healthy), attack? not listed. Provide empty list for others."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.056240538,
+    "prompt_tokens": 3355,
+    "prompt_time": 0.079977591,
+    "completion_tokens": 390,
+    "completion_time": 0.547491971,
+    "total_tokens": 3745,
+    "total_time": 0.627469562,
+    "completion_tokens_details": {
+     "reasoning_tokens": 158
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_93a3f47329",
+   "x_groq": {
+    "id": "req_01maz8t2cqe48b4pdgsd4h6rfq",
+    "seed": 1170241746
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.89
+ }
+}

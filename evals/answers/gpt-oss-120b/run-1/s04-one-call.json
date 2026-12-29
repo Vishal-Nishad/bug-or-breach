@@ -1,0 +1,42 @@
+{
+ "97e425191451f0e2bc57b9ba4f00a45af552f5195ee2198d8e8472074d276868": {
+  "reply": {
+   "id": "chatcmpl-ca68fdb4-7e0c-49a8-8788-1d01a38da440",
+   "object": "chat.completion",
+   "created": 1798489418,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"bad_release\",\n  \"component\": \"booking-v2\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_1\",\n      \"claim\": \"v2 median response time is 2616 ms (p95 9159 ms) while v1 is ~10 ms\"\n    },\n    {\n      \"id\": \"ev_7\",\n      \"claim\": \"v2 logs contain many Redis connection warnings: \\\"Error -2 connecting to redis-cache:6379. Name or service not known\\\"\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_5\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    }\n  ],\n  \"action\": \"rollback\"\n}",
+      "reasoning": "We need output JSON. Determine root cause: v2 latency huge p95, warnings about redis connection errors in v2 logs. Dependencies show redis reachable. But errors indicate DNS? Likely bad_release. So root_cause bad_release, component booking-v2, confidence high, evidence ev_1 (latency), ev_7 (redis errors). Action rollback. ruled_out maybe dependency? but evidence shows redis reachable so dependency ruled out. Provide ruled_out entry."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.282640435,
+    "prompt_tokens": 3556,
+    "prompt_time": 0.085396675,
+    "completion_tokens": 296,
+    "completion_time": 0.437573708,
+    "total_tokens": 3852,
+    "total_time": 0.522970383,
+    "completion_tokens_details": {
+     "reasoning_tokens": 95
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_0120743396",
+   "x_groq": {
+    "id": "req_01maz55a89enf8tqnb6vpk85zn",
+    "seed": 769747019
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.04
+ }
+}

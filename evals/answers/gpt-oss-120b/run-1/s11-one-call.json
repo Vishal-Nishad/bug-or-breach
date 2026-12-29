@@ -1,0 +1,42 @@
+{
+ "641aa3f423dcb8940a27c370cee5622900593e4ed7ffd71027dd696f1ba969b1": {
+  "reply": {
+   "id": "chatcmpl-c092982b-99c2-46f4-839f-0abb7c279a0d",
+   "object": "chat.completion",
+   "created": 1798490907,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"unknown\",\n  \"component\": \"none\",\n  \"confidence\": \"low\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_6\",\n      \"claim\": \"v2 was started 16 minutes ago but no error logs are present for any component\"\n    },\n    {\n      \"id\": \"ev_7\",\n      \"claim\": \"booking logs show 0 matching lines in the last 3 minutes\"\n    },\n    {\n      \"id\": \"ev_8\",\n      \"claim\": \"nginx logs show only normal 200 responses\"\n    },\n    {\n      \"id\": \"ev_9\",\n      \"claim\": \"postgres logs show only routine checkpoint messages\"\n    },\n    {\n      \"id\": \"ev_10\",\n      \"claim\": \"redis logs show only background save events\"\n    },\n    {\n      \"id\": \"ev_11\",\n      \"claim\": \"no rabbitmq logs received in the period\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_7\"\n    },\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_9\"\n    },\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_10\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_8\"\n    }\n  ],\n  \"action\": \"escalate\"\n}",
+      "reasoning": "We need output JSON. Evidence shows v2 started 16 minutes ago, no errors in logs, nginx logs normal 200s. No signs of dependency issues. Likely no fault? Users report problems but no evidence. Could be unknown. Probably unknown cause. Action escalate. component none. confidence low. evidence maybe ev_6 shows deployment but no error. Use that."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.291255153,
+    "prompt_tokens": 2384,
+    "prompt_time": 0.056053023,
+    "completion_tokens": 404,
+    "completion_time": 0.514003923,
+    "total_tokens": 2788,
+    "total_time": 0.570056946,
+    "completion_tokens_details": {
+     "reasoning_tokens": 77
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_0fc10cd6f0",
+   "x_groq": {
+    "id": "req_01maz6jraheemt0n95za2syzty",
+    "seed": 1424939237
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.1
+ }
+}

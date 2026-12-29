@@ -1,0 +1,186 @@
+{
+ "89066e565aa8d1b14c5b3775140e49f94d24012854712ce9835296e848d774e4": {
+  "reply": {
+   "id": "chatcmpl-ecd9b9a8-0eb3-41b8-885c-af36d1ac00ad",
+   "object": "chat.completion",
+   "created": 1798486913,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "reasoning": "We need compare versions.",
+      "tool_calls": [
+       {
+        "id": "fc_11713f77-336d-4254-be0e-0dba5ae27686",
+        "type": "function",
+        "function": {
+         "name": "compare_versions",
+         "arguments": "{\"minutes\":3}"
+        }
+       }
+      ]
+     },
+     "logprobs": null,
+     "finish_reason": "tool_calls"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.28110313,
+    "prompt_tokens": 1284,
+    "prompt_time": 0.008412099,
+    "completion_tokens": 33,
+    "completion_time": 0.043584264,
+    "total_tokens": 1317,
+    "total_time": 0.051996363,
+    "prompt_tokens_details": {
+     "cached_tokens": 1024
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 6
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_cd1f275931",
+   "x_groq": {
+    "id": "req_01maz2rwh8ebe8413k0rge5fc6",
+    "seed": 371379769
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.42
+ },
+ "37e19f1a460f2ea47776e0ce75933ca8ec25000a17a3afc25b6c41aa5c26a485": {
+  "reply": {
+   "id": "chatcmpl-758e3f05-206b-43ad-98a8-8079ec33266d",
+   "object": "chat.completion",
+   "created": 1798486918,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "reasoning": "Both v1 and v2 have 100% server_error_percent now, huge jump. Need logs.",
+      "tool_calls": [
+       {
+        "id": "fc_777059c5-1a2d-4bef-bae1-87035354862c",
+        "type": "function",
+        "function": {
+         "name": "search_logs",
+         "arguments": "{\"component\":\"booking\",\"min_level\":\"ERROR\",\"minutes\":3}"
+        }
+       }
+      ]
+     },
+     "logprobs": null,
+     "finish_reason": "tool_calls"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.319355046,
+    "prompt_tokens": 1488,
+    "prompt_time": 0.034437181,
+    "completion_tokens": 53,
+    "completion_time": 0.078178428,
+    "total_tokens": 1541,
+    "total_time": 0.112615609,
+    "completion_tokens_details": {
+     "reasoning_tokens": 22
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_863d7a757a",
+   "x_groq": {
+    "id": "req_01maz2s0z5ec5rbpcc9q4wwng0",
+    "seed": 974866061
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.54
+ },
+ "96699d0fd14b8a27dfcbb059de4cd331734219d492c3a6996ae369d2d69567eb": {
+  "reply": {
+   "id": "chatcmpl-718889ca-7d7f-4523-927f-e4086886ecd6",
+   "object": "chat.completion",
+   "created": 1798487806,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "**Root cause:** PostgreSQL has run out of available connections (“too many clients already”).  \n\nBoth v1 and v2 show a sudden jump to 100 % server‑error rate, and the error logs from the last few minutes are dominated by:\n\n```\nsqlalchemy.exc.OperationalError: (psycopg2.OperationalError)\nconnection to server at \"postgres\" (192.168.80.6), port 5432 failed:\nFATAL:  sorry, too many clients already\n```\n\nThis indicates that the database is still up (the service is reachable) but cannot accept any new connections because the connection pool limit has been exhausted. When the pool is full, every request that needs a DB connection fails with a 500 error, which matches the observed 100 % server‑error percent for both versions.\n\n**What to do next (not part of the answer but for the on‑call engineer):**\n1. Check the current number of PostgreSQL connections and which processes are holding them.  \n2. Increase the `max_connections` setting or adjust the application connection‑pool size.  \n3. Investigate why the pool was exhausted (e.g., leaked connections, sudden traffic spike, long‑running queries).  \n\nUntil the connection limit is restored, booking requests will continue to fail.",
+      "reasoning": "We have both versions 100% server error, likely Postgres connection limit. So cause: Postgres too many clients."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.158237478,
+    "prompt_tokens": 2923,
+    "prompt_time": 0.069268957,
+    "completion_tokens": 309,
+    "completion_time": 0.444189961,
+    "total_tokens": 3232,
+    "total_time": 0.513458918,
+    "completion_tokens_details": {
+     "reasoning_tokens": 26
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_39014ac199",
+   "x_groq": {
+    "id": "req_01maz3m3ykecwt25c081a5jpvv",
+    "seed": 114755282
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.03
+ },
+ "68c971c6599fa28f05c39f5f5e5e3bed20e01e640c341984ad38d601ebea2f7b": {
+  "reply": {
+   "id": "chatcmpl-dc3c035d-ef2d-4af1-815f-459e3d70be28",
+   "object": "chat.completion",
+   "created": 1798487829,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"dependency\",\n  \"component\": \"postgres\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_1\",\n      \"claim\": \"Both booking‑v1 and booking‑v2 have 100.0% server_error_percent in the last 3 minutes (v1: 993 requests, v2: 607 requests).\"\n    },\n    {\n      \"id\": \"ev_2\",\n      \"claim\": \"Error logs in the last 3 minutes are dominated by \\\"sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) connection to server at \\\\\\\"postgres\\\\\\\" ... FATAL:  sorry, too many clients already\\\" for both v1 and v2.\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"no_fault\",\n      \"evidence_id\": \"ev_2\"\n    }\n  ],\n  \"action\": \"fix_dependency\"\n}",
+      "reasoning": "We need output in answer format. Use ev_1 and ev_2. Claims: ev_1 shows 100% server_error now for both v1 and v2. ev_2 shows errors \"too many clients\". So root cause dependency, component postgres. confidence high. evidence list. ruled_out maybe bad_release, traffic, no_fault. Provide."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.102694387,
+    "prompt_tokens": 2841,
+    "prompt_time": 0.020869235,
+    "completion_tokens": 339,
+    "completion_time": 0.435722743,
+    "total_tokens": 3180,
+    "total_time": 0.456591978,
+    "prompt_tokens_details": {
+     "cached_tokens": 2048
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 74
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_0be54467ae",
+   "x_groq": {
+    "id": "req_01maz3mtp7ecwsa6fwwn1r5pzm",
+    "seed": 2119502239
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.86
+ }
+}

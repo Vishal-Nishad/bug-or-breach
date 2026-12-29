@@ -1,0 +1,42 @@
+{
+ "9e168ea6046e06fd8bf21ae81cd6f60913dc040ce5e2b7ca96fe8bdc1785d98d": {
+  "reply": {
+   "id": "chatcmpl-e784fceb-c1e5-4861-b035-dd624a90e794",
+   "object": "chat.completion",
+   "created": 1798486849,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"dependency\",\n  \"component\": \"postgres\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_7\",\n      \"claim\": \"Both v1 and v2 show thousands of 500 errors caused by sqlalchemy OperationalError: \\\"sorry, too many clients already\\\"\"\n    },\n    {\n      \"id\": \"ev_9\",\n      \"claim\": \"Postgres logs contain \\\"FATAL:  sorry, too many clients already\\\" for the last minute\"\n    },\n    {\n      \"id\": \"ev_4\",\n      \"claim\": \"Server error percent for both v1 and v2 rose to 100% in the last minutes\"\n    },\n    {\n      \"id\": \"ev_5\",\n      \"claim\": \"Postgres is reachable but health metrics are not measured; reachability alone does not prove it is healthy\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_7\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    }\n  ],\n  \"action\": \"fix_dependency\"\n}",
+      "reasoning": "We need output JSON. Root cause is dependency (Postgres too many clients). Both v1 and v2 error 100% server errors due to Postgres connection limit. So component is postgres. Action fix_dependency. confidence high. Evidence list claims. Provide ruled_out maybe bad_release, traffic. Provide evidence ids.\n\nLet's craft."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.292718045,
+    "prompt_tokens": 4787,
+    "prompt_time": 0.119493247,
+    "completion_tokens": 336,
+    "completion_time": 0.455407831,
+    "total_tokens": 5123,
+    "total_time": 0.574901078,
+    "completion_tokens_details": {
+     "reasoning_tokens": 68
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_4c37d8f78b",
+   "x_groq": {
+    "id": "req_01maz2pwxhe3v8aza0gba154mx",
+    "seed": 523155248
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.09
+ }
+}

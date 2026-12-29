@@ -1,0 +1,42 @@
+{
+ "846bcdf9c4bed2dcc244cce1c80bced3bcc81da43a7e811aa4ad976fca509160": {
+  "reply": {
+   "id": "chatcmpl-c583e68e-1ef9-49b2-a2a4-8e36e0dd6d50",
+   "object": "chat.completion",
+   "created": 1798489911,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"dependency\",\n  \"component\": \"rabbitmq\",\n  \"confidence\": \"medium\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_5\",\n      \"claim\": \"rabbitmq reachable_now false\"\n    },\n    {\n      \"id\": \"ev_11\",\n      \"claim\": \"No logs at all arrived from rabbitmq in this period\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    },\n    {\n      \"cause\": \"no_fault\",\n      \"evidence_id\": \"ev_1\"\n    }\n  ],\n  \"action\": \"fix_dependency\"\n}",
+      "reasoning": "We need output JSON. Determine root cause. v2 metrics fine, v1 fine. RabbitMQ unreachable. But booking works without it. Users report problems? No errors, logs none. Likely dependency RabbitMQ down causing downstream but booking still works? Users say booking problems maybe delays. But metrics show normal latency. Probably dependency issue RabbitMQ affecting event pipeline but booking still works. Root cause dependency. Component? rabbitmq. Action fix_dependency. Confidence medium. Evidence: ev_5 claim rabbitmq reachable_now false. Also ev_11 shows no logs. Ruled_out: bad_release (v2 fine), traffic (requests normal), no_fault (users report problems). Provide."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.056267707,
+    "prompt_tokens": 3332,
+    "prompt_time": 0.083993883,
+    "completion_tokens": 324,
+    "completion_time": 0.448857383,
+    "total_tokens": 3656,
+    "total_time": 0.532851266,
+    "completion_tokens_details": {
+     "reasoning_tokens": 139
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_97a7cdb00c",
+   "x_groq": {
+    "id": "req_01maz5mb4gez4rvtvvfaaay6s6",
+    "seed": 1135159536
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.92
+ }
+}

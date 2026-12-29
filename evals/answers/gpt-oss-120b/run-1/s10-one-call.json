@@ -1,0 +1,42 @@
+{
+ "f8f9740627108d42c754c7e581b08f032e4dd6ea4aee9b9d6dab71d005a63ebb": {
+  "reply": {
+   "id": "chatcmpl-c8f8a5ca-5bf7-4417-9737-80973589b491",
+   "object": "chat.completion",
+   "created": 1798489913,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"no_fault\",\n  \"component\": \"none\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_1\",\n      \"claim\": \"Both v1 and v2 are reachable with low error rates and normal latency (median 8 ms, p95 ~40‑50 ms).\"\n    },\n    {\n      \"id\": \"ev_2\",\n      \"claim\": \"Request rate is stable (~13 rps for v1, ~1.5 rps for v2) – not a traffic spike.\"\n    },\n    {\n      \"id\": \"ev_3\",\n      \"claim\": \"p95 latency remains within normal range for both versions.\"\n    },\n    {\n      \"id\": \"ev_4\",\n      \"claim\": \"Server error percent is 0 % for both versions.\"\n    },\n    {\n      \"id\": \"ev_5\",\n      \"claim\": \"All dependencies (Postgres, Redis, RabbitMQ, Kafka) are reachable and show healthy metrics.\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_5\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    },\n    {\n      \"cause\": \"attack\",\n      \"evidence_id\": \"ev_2\"\n    }\n  ],\n  \"action\": \"none\"\n}",
+      "reasoning": "We need output JSON. Determine root cause. Both v1 and v2 metrics fine, no errors, latency normal. No dependency issues. Traffic normal (13 rps). So no fault. root_cause no_fault. component none. action none. confidence high. evidence maybe ev_1, ev_2, ev_3, ev_4, ev_5. ruled_out other causes. Provide ruled_out list with causes and evidence."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.279335934,
+    "prompt_tokens": 3348,
+    "prompt_time": 0.081004996,
+    "completion_tokens": 437,
+    "completion_time": 0.561742002,
+    "total_tokens": 3785,
+    "total_time": 0.642746998,
+    "completion_tokens_details": {
+     "reasoning_tokens": 91
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_81398fd456",
+   "x_groq": {
+    "id": "req_01maz5mczmevca77r0ct3cmpa1",
+    "seed": 1346281195
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.08
+ }
+}

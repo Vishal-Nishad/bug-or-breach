@@ -1,0 +1,38 @@
+{
+ "0dbf830520b964fdcc7ab7db2fe7f6717ea8ba5becbb3e286b262afde493174c": {
+  "reply": {
+   "id": "chatcmpl-9c22d6a2-0b0c-4982-ae57-0472844768b3",
+   "object": "chat.completion",
+   "created": 1798515282,
+   "model": "qwen/qwen3.8-27b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"claims\": [{\"number\": 1, \"reason\": \"The measurement explicitly states 'reachable_now': false for rabbitmq.\", \"supported\": true}, {\"number\": 2, \"reason\": \"The measurement notes explicitly state 'No logs at all arrived from rabbitmq in this period.'\", \"supported\": true}]}"
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.354310718,
+    "prompt_tokens": 605,
+    "prompt_time": 0.062871311,
+    "completion_tokens": 68,
+    "completion_time": 0.323547159,
+    "total_tokens": 673,
+    "total_time": 0.38641847
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_98982ed796",
+   "x_groq": {
+    "id": "req_01mazxtm2qemjsw7m6723ewbd7",
+    "seed": 1111121034
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.95
+ }
+}

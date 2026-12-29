@@ -1,0 +1,189 @@
+{
+ "8dcf8a67371ac06359c94c3a92860e086b35a7a2fc0670df8af812f3b07e9bf6": {
+  "reply": {
+   "id": "chatcmpl-ad1621cf-b7c5-4a03-81a9-eb4747ab2a79",
+   "object": "chat.completion",
+   "created": 1798489933,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "reasoning": "We need compare versions.",
+      "tool_calls": [
+       {
+        "id": "fc_91f3d47b-dfe5-4fb5-b568-aa8732ba4955",
+        "type": "function",
+        "function": {
+         "name": "compare_versions",
+         "arguments": "{\"minutes\":3}"
+        }
+       }
+      ]
+     },
+     "logprobs": null,
+     "finish_reason": "tool_calls"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.048105994,
+    "prompt_tokens": 1284,
+    "prompt_time": 0.006811696,
+    "completion_tokens": 33,
+    "completion_time": 0.042126651,
+    "total_tokens": 1317,
+    "total_time": 0.048938347,
+    "prompt_tokens_details": {
+     "cached_tokens": 1024
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 6
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_2247b7f56b",
+   "x_groq": {
+    "id": "req_01maz5n1qwek2te6cr0b0jkqfc",
+    "seed": 1380068514
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.3
+ },
+ "5ca91b1a03c85f5e92656dfa58aabac32734ea37778d9ea500291e5acd9702e2": {
+  "reply": {
+   "id": "chatcmpl-330e1f47-0cde-4677-9eee-a8af61b4e6cd",
+   "object": "chat.completion",
+   "created": 1798489934,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "reasoning": "Both versions fine, low errors. Maybe latency increased? p95 similar. Need deeper metric maybe server_error_percent? zero. Might be client errors? low. Could be dependency issue? Check dependencies.",
+      "tool_calls": [
+       {
+        "id": "fc_9289b5b6-a723-41b0-b8a9-d3ba30339846",
+        "type": "function",
+        "function": {
+         "name": "check_dependencies",
+         "arguments": "{\"minutes\":3}"
+        }
+       }
+      ]
+     },
+     "logprobs": null,
+     "finish_reason": "tool_calls"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.048212091,
+    "prompt_tokens": 1489,
+    "prompt_time": 0.005630709,
+    "completion_tokens": 63,
+    "completion_time": 0.103668562,
+    "total_tokens": 1552,
+    "total_time": 0.109299271,
+    "prompt_tokens_details": {
+     "cached_tokens": 1280
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 41
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_2247b7f56b",
+   "x_groq": {
+    "id": "req_01maz5n2bze9atmp7rtp25yzme",
+    "seed": 1826481573
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.37
+ },
+ "c6c3a70ea455a734968121394440049a7d826d6f3d0661ded7c804ba5e69ffc9": {
+  "reply": {
+   "id": "chatcmpl-9c5a6216-b27c-4fb7-b243-74801900509b",
+   "object": "chat.completion",
+   "created": 1798489934,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "**Likely cause:** RabbitMQ is down (unreachable 0 % of the last 3 minutes). Both v1 and v2 show normal request rates, no server‑error spikes, and the database and Redis are healthy. The only component that is not reachable is RabbitMQ, which the booking service uses to relay emails and events. Even though bookings can still succeed without it, the loss of RabbitMQ explains the user‑reported problems (delayed confirmations, missing notifications, etc.).  \n\n**Conclusion:** The current issue is most probably caused by RabbitMQ being unavailable. Restoring RabbitMQ connectivity should resolve the booking‑related symptoms.",
+      "reasoning": "Both versions fine, but RabbitMQ unreachable. Likely cause."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.048324268,
+    "prompt_tokens": 1714,
+    "prompt_time": 0.029924554,
+    "completion_tokens": 160,
+    "completion_time": 0.239975607,
+    "total_tokens": 1874,
+    "total_time": 0.269900161,
+    "prompt_tokens_details": {
+     "cached_tokens": 1280
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 14
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_2247b7f56b",
+   "x_groq": {
+    "id": "req_01maz5n2swer0bxyph5qptwqsq",
+    "seed": 1953143605
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.43
+ },
+ "b3ed9b536a8ecfbddfb3b1fb2c9af43075ca6c055520a61eabbaff7a28ca5ed8": {
+  "reply": {
+   "id": "chatcmpl-10158ab5-c5fc-495e-b777-6755a3a224dc",
+   "object": "chat.completion",
+   "created": 1798489935,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"dependency\",\n  \"component\": \"rabbitmq\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_1\",\n      \"claim\": \"v1 requests: 2391, server_error_percent: 0.0, client_error_percent: 0.2, median_ms: 8, p95_ms: 40; v2 requests: 266, server_error_percent: 0.0, client_error_percent: 0.0, median_ms: 8, p95_ms: 36\"\n    },\n    {\n      \"id\": \"ev_2\",\n      \"claim\": \"rabbitmq reachable_now: false, reachable_percent: 0.0\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"attack\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"network\",\n      \"evidence_id\": \"ev_2\"\n    }\n  ],\n  \"action\": \"fix_dependency\"\n}",
+      "reasoning": "We need output in answer JSON. Evidence: ev_1 shows both versions fine. ev_2 shows rabbitmq unreachable. So root_cause dependency, component rabbitmq, confidence high, evidence claim list. Ruled_out: bad_release, traffic, attack, network maybe. Provide."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.181240336,
+    "prompt_tokens": 1495,
+    "prompt_time": 0.035640274,
+    "completion_tokens": 339,
+    "completion_time": 0.376749389,
+    "total_tokens": 1834,
+    "total_time": 0.412389663,
+    "completion_tokens_details": {
+     "reasoning_tokens": 59
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_0e5d888e19",
+   "x_groq": {
+    "id": "req_01maz5n396ex0bt6ynctzdtddv",
+    "seed": 560851777
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.69
+ }
+}

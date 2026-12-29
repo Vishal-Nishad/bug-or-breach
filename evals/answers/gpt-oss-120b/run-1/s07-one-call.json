@@ -1,0 +1,42 @@
+{
+ "1ad1e0ba91663b7fe1807dd968336e1555975a17c8b28c026452428b89454bee": {
+  "reply": {
+   "id": "chatcmpl-19250c38-6465-4c02-aea1-dc201f50c1c5",
+   "object": "chat.completion",
+   "created": 1798487647,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"dependency\",\n  \"component\": \"booking-v1\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_7\",\n      \"claim\": \"Many 500 errors in both v1 and v2 logs show sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out\"\n    },\n    {\n      \"id\": \"ev_5\",\n      \"claim\": \"Postgres shows 30 sessions waiting for a lock and a longest transaction of 235.3 seconds, indicating DB contention\"\n    },\n    {\n      \"id\": \"ev_4\",\n      \"claim\": \"Server error percent for v1 jumps to 100% and for v2 to 100% in the last minutes\"\n    },\n    {\n      \"id\": \"ev_3\",\n      \"claim\": \"p95 latency spikes to 10000 ms for both v1 and v2 at 19:48:45 onward\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_7\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    },\n    {\n      \"cause\": \"no_fault\",\n      \"evidence_id\": \"ev_4\"\n    },\n    {\n      \"cause\": \"unknown\",\n      \"evidence_id\": \"ev_5\"\n    }\n  ],\n  \"action\": \"fix_dependency\"\n}",
+      "reasoning": "We need output JSON. Root cause appears bad_release (v2 causing errors) but both v1 also failing due to DB pool. However cause likely dependency (Postgres connection pool exhausted). Errors show QueuePool limit reached. Dependency issue. So root_cause dependency. Component booking-v1 and booking-v2? The part that must be fixed is booking apps (they hit DB). So component booking-v1? maybe both. Choose booking-v1 as primary. Action fix_dependency. Confidence high. Ruled out: bad_release (v2 not only cause), traffic, no_fault, unknown. Provide evidence ids. Use ev_7 for errors, ev_5 shows DB connections used 34 of 100 but waiting locks 30, long txn 235s. Also ev_4 server_error spikes. Provide."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.284210596,
+    "prompt_tokens": 4890,
+    "prompt_time": 0.505624064,
+    "completion_tokens": 500,
+    "completion_time": 0.739104727,
+    "total_tokens": 5390,
+    "total_time": 1.244728791,
+    "completion_tokens_details": {
+     "reasoning_tokens": 166
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_ecd4761a2d",
+   "x_groq": {
+    "id": "req_01maz3f81yeswrn5c1ky2emamj",
+    "seed": 1050950034
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.85
+ }
+}

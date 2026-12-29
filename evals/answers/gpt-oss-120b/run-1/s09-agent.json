@@ -1,0 +1,137 @@
+{
+ "15648690cb7fd2c8d5fe23d0eecfa44d89f618a61d0471ae9f5af6be301f6e0b": {
+  "reply": {
+   "id": "chatcmpl-08eeb4d1-ae5c-4b4c-8978-24ab18562091",
+   "object": "chat.completion",
+   "created": 1798493289,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "reasoning": "We need compare_versions.",
+      "tool_calls": [
+       {
+        "id": "fc_f7751e52-c2a5-4bcf-9488-17dc38a5380f",
+        "type": "function",
+        "function": {
+         "name": "compare_versions",
+         "arguments": "{\"minutes\":3}"
+        }
+       }
+      ]
+     },
+     "logprobs": null,
+     "finish_reason": "tool_calls"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.052121168,
+    "prompt_tokens": 1284,
+    "prompt_time": 0.006689982,
+    "completion_tokens": 33,
+    "completion_time": 0.047161448,
+    "total_tokens": 1317,
+    "total_time": 0.05385143,
+    "prompt_tokens_details": {
+     "cached_tokens": 1024
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 6
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_2247b7f56b",
+   "x_groq": {
+    "id": "req_01maz8vewhejhs5rfsc163gzb4",
+    "seed": 380888241
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.31
+ },
+ "b9f1f301507930cc3e7befeeda9fba5ed25b731d9de1bfd904edcb737712967d": {
+  "reply": {
+   "id": "chatcmpl-37d34cb5-eeaf-4cd7-991e-776904f025a4",
+   "object": "chat.completion",
+   "created": 1798493296,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "The data show that only the **v1** instance is under stress:\n\n* In the last 3 minutes v1 handled ≈ 124 req/s (up from ≈ 13 req/s a few minutes earlier) while v2 stayed at its normal ≈ 14 req/s.\n* v1’s latency jumped dramatically (median ≈ 1.6 s, p95 ≈ 3.6 s) whereas v2 remains fast (median ≈ 9 ms, p95 ≈ 46 ms).\n* Error rates are still essentially zero, so the service is not failing – it is simply overloaded.\n\nThese symptoms match the “far more requests than usual” pattern: a sudden traffic spike that overwhelms the v1 (90 % of traffic) while the v2 (10 %) continues to respond quickly. No evidence points to database, Redis, RabbitMQ, or a code bug; the bottleneck is the surge in request volume.\n\n**Likely cause:** a recent traffic spike that saturated the v1 booking service, leading to high response times for users. The system is otherwise healthy.",
+      "reasoning": "We see v1 requests spiked to 124 rps now, median 1635ms, p95 3603ms. v2 normal. Likely traffic spike causing v1 overload. So cause: traffic spike."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.27792536,
+    "prompt_tokens": 2347,
+    "prompt_time": 0.226177198,
+    "completion_tokens": 291,
+    "completion_time": 0.416004794,
+    "total_tokens": 2638,
+    "total_time": 0.642181992,
+    "completion_tokens_details": {
+     "reasoning_tokens": 47
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_81398fd456",
+   "x_groq": {
+    "id": "req_01maz8vn7cebbrxykt9ky87pd7",
+    "seed": 1036045633
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.22
+ },
+ "44167a4c6f8c7c5845bb7fadf7c3399618df3f478d7ebaf4c624b4d391fae13f": {
+  "reply": {
+   "id": "chatcmpl-fb0b8473-08ac-4d57-8dd6-f9eb11f4983b",
+   "object": "chat.completion",
+   "created": 1798493318,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"traffic\",\n  \"component\": \"booking-v1\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_1\",\n      \"claim\": \"v1 median response time rose to 1635 ms and p95 to 3603 ms in the last 3 minutes, while v2 remained fast (median 9 ms, p95 46 ms)\"\n    },\n    {\n      \"id\": \"ev_2\",\n      \"claim\": \"v1 requests per second increased from ~13 to 124.71 in the last minute, while v2 stayed around 13.78\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"no_fault\",\n      \"evidence_id\": \"ev_2\"\n    },\n    {\n      \"cause\": \"unknown\",\n      \"evidence_id\": \"ev_2\"\n    }\n  ],\n  \"action\": \"rate_limit\"\n}",
+      "reasoning": "We need output format answer. Provide root_cause traffic, component booking-v1, confidence high, evidence list with ev_1 and ev_2 claims. Ruled_out other causes. Provide action rate_limit."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.365295306,
+    "prompt_tokens": 2226,
+    "prompt_time": 0.040840492,
+    "completion_tokens": 306,
+    "completion_time": 0.351634965,
+    "total_tokens": 2532,
+    "total_time": 0.392475457,
+    "prompt_tokens_details": {
+     "cached_tokens": 512
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 44
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_4e60736618",
+   "x_groq": {
+    "id": "req_01maz8wa4zepptndz366jdybf8",
+    "seed": 992776834
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.89
+ }
+}
