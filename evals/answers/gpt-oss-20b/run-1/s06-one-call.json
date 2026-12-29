@@ -1,0 +1,45 @@
+{
+ "fdb7591adb1b1429a0073eeb8aa24dc817f55e8a9a503481b12dc7b674c7ee5d": {
+  "reply": {
+   "id": "chatcmpl-4507ca42-0702-44da-98ae-96919fd9ffaa",
+   "object": "chat.completion",
+   "created": 1798489910,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"dependency\",\"component\":\"rabbitmq\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_5\",\"claim\":\"rabbitmq reachable_now false, reachable_percent 0.0\"}],\"ruled_out\":[],\"action\":\"fix_dependency\"}",
+      "reasoning": "We see rabbitmq unreachable. Booking still works. So dependency RabbitMQ failure. Root cause dependency. Component rabbitmq. Confidence high. Evidence ev_5 claim rabbitmq unreachable. Rule out others: none. Action fix_dependency."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.277502198,
+    "prompt_tokens": 3332,
+    "prompt_time": 0.175619571,
+    "completion_tokens": 111,
+    "completion_time": 0.11592722,
+    "total_tokens": 3443,
+    "total_time": 0.291546791,
+    "prompt_tokens_details": {
+     "cached_tokens": 256
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 47
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_1d46a73b8b",
+   "x_groq": {
+    "id": "req_01maz5mb4nejr8mq3eqdmqpf13",
+    "seed": 2088173082
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.91
+ }
+}

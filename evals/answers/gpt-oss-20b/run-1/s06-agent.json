@@ -1,0 +1,189 @@
+{
+ "39a5f232d399856831254601bbbb699cbd00b92b30d5f66e5b9e84d7c972ad65": {
+  "reply": {
+   "id": "chatcmpl-bc685913-80eb-49bc-a934-18178e9d067f",
+   "object": "chat.completion",
+   "created": 1798489934,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "reasoning": "Need compare_versions.",
+      "tool_calls": [
+       {
+        "id": "fc_5130b5f7-e1ae-4060-b329-698861eb2b01",
+        "type": "function",
+        "function": {
+         "name": "compare_versions",
+         "arguments": "{\"minutes\":3}"
+        }
+       }
+      ]
+     },
+     "logprobs": null,
+     "finish_reason": "tool_calls"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.051924052,
+    "prompt_tokens": 1284,
+    "prompt_time": 0.042740157,
+    "completion_tokens": 28,
+    "completion_time": 0.029489789,
+    "total_tokens": 1312,
+    "total_time": 0.072229946,
+    "prompt_tokens_details": {
+     "cached_tokens": 1024
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 5
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_e99e93f2ac",
+   "x_groq": {
+    "id": "req_01maz5n2vwebysrtah84gptvj2",
+    "seed": 2087134094
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.48
+ },
+ "fd7e3e7a5accde8fad5a81b4ed077899e0cd28765fd7ff225bada13558248f45": {
+  "reply": {
+   "id": "chatcmpl-5d3f2e4d-5daa-434e-bad4-358f2fbb2568",
+   "object": "chat.completion",
+   "created": 1798489936,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "reasoning": "Both versions fine. Check dependencies.",
+      "tool_calls": [
+       {
+        "id": "fc_0b207271-0438-471f-ac6a-39bacfde282d",
+        "type": "function",
+        "function": {
+         "name": "check_dependencies",
+         "arguments": "{\"minutes\":3}"
+        }
+       }
+      ]
+     },
+     "logprobs": null,
+     "finish_reason": "tool_calls"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.254122232,
+    "prompt_tokens": 1489,
+    "prompt_time": 0.090627841,
+    "completion_tokens": 27,
+    "completion_time": 0.027528931,
+    "total_tokens": 1516,
+    "total_time": 0.118156772,
+    "completion_tokens_details": {
+     "reasoning_tokens": 8
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_92d51d08e5",
+   "x_groq": {
+    "id": "req_01maz5n3t6e2sr30at2y4jz8g2",
+    "seed": 2111849200
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.46
+ },
+ "f94f1dc843d30da2776e0e20b507c14484732bece22a36e6213dd36062d33627": {
+  "reply": {
+   "id": "chatcmpl-dd180bf0-85d9-4ae4-ab8e-c99f873f3513",
+   "object": "chat.completion",
+   "created": 1798489936,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "**Cause**\n\nThe alert is caused by RabbitMQ being unreachable.  \nBoth booking v1 and v2 are healthy on the application side (no server‑error spikes, normal latency), but the dependency check shows that RabbitMQ is **not reachable** for the last 3 minutes. Since the booking service uses RabbitMQ to relay booking events, its ability to process requests is unaffected, but the downstream email and event pipelines are blocked, which is what users are noticing.\n\n**Next steps**\n\n1. Verify RabbitMQ’s status on the host (e.g., `systemctl status rabbitmq-server` or `rabbitmqctl status`).  \n2. Check RabbitMQ logs for recent failures or restarts.  \n3. If RabbitMQ is down, restart it or restore the cluster.  \n4. Once RabbitMQ is back online, monitor the booking logs to confirm that the event relay resumes and user‑reported issues disappear.",
+      "reasoning": "RabbitMQ unreachable. Likely cause."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.050504406,
+    "prompt_tokens": 1714,
+    "prompt_time": 0.026533836,
+    "completion_tokens": 204,
+    "completion_time": 0.206879007,
+    "total_tokens": 1918,
+    "total_time": 0.233412843,
+    "prompt_tokens_details": {
+     "cached_tokens": 1280
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 9
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_e99e93f2ac",
+   "x_groq": {
+    "id": "req_01maz5n4anezatmfnd6pys7344",
+    "seed": 1152965589
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.36
+ },
+ "406e15a6db13ccd5c48c4a5a3715a2881671de5c240eace66c087a49f3f8f15a": {
+  "reply": {
+   "id": "chatcmpl-781a13a7-d094-43d9-8ad0-c6ff8c17a2dd",
+   "object": "chat.completion",
+   "created": 1798489938,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"dependency\",\"component\":\"rabbitmq\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_1\",\"claim\":\"v1 reachable:true, now server_error_percent:0.0, client_error_percent:0.2, median_ms:8, p95_ms:40; v2 reachable:true, now server_error_percent:0.0, client_error_percent:0.0, median_ms:8, p95_ms:36\"},{\"id\":\"ev_2\",\"claim\":\"rabbitmq reachable_now:false, reachable_percent:0.0\"}],\"ruled_out\":[],\"action\":\"fix_dependency\"}",
+      "reasoning": "We have evidence ev_1 and ev_2. Root cause dependency. Component rabbitmq. Confidence high. Evidence list: ev_1 claim: both v1 and v2 reachable, server_error_percent 0.0, client_error 0.2/0.0, median 8, p95 40/36. ev_2 claim: rabbitmq reachable_now false, reachable_percent 0.0. ruled_out empty. Action fix_dependency."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.286145583,
+    "prompt_tokens": 1544,
+    "prompt_time": 0.086088397,
+    "completion_tokens": 230,
+    "completion_time": 0.235199453,
+    "total_tokens": 1774,
+    "total_time": 0.32128785,
+    "prompt_tokens_details": {
+     "cached_tokens": 512
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 95
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_9b8528b477",
+   "x_groq": {
+    "id": "req_01maz5n6bxeaj917rjp3zcgn1g",
+    "seed": 317847745
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.7
+ }
+}
