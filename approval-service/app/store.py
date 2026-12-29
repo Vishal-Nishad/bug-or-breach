@@ -10,6 +10,8 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
+from app import outbox
+
 LEASE_SECONDS = 45  # longer than one try can take, so two tries of the same action do not overlap
 
 TABLES = """
@@ -61,7 +63,7 @@ class Store:
     def open(self) -> None:
         self._pool.open(wait=True, timeout=30)
         with self._pool.connection() as db:
-            db.execute(TABLES)
+            db.execute(TABLES + outbox.TABLE)
 
     def close(self) -> None:
         self._pool.close()
@@ -79,6 +81,7 @@ class Store:
                  effect, target_percent, seen_version, minutes, trace_parent)).fetchone()
             if row:
                 _remember(db, row, "agent")
+                outbox.add_event(db, row, "agent")
                 return row, True
         saved = self.already_sent(new)
         assert saved is not None  # proposals are never deleted
@@ -114,6 +117,7 @@ class Store:
                 {"id": proposal_id, "status": status, "by": by, "reason": reason, "lease": LEASE_SECONDS}).fetchone()
             if row:
                 _remember(db, row, by, reason)
+                outbox.add_event(db, row, "person")
             return row
 
     def finish(self, proposal_id, status: str, result: str) -> None:
@@ -123,6 +127,7 @@ class Store:
                    WHERE id = %s AND status = 'acting' RETURNING *""", (status, result, proposal_id)).fetchone()
             if row:
                 _remember(db, row, "approval-service", result)
+                outbox.add_event(db, row, "approval-service")
 
     def add_report(self, proposal_id, report: dict) -> dict | None:
         """Only for an approved action, and only one. The same report again is fine, because an answer can get lost."""
@@ -154,6 +159,7 @@ class Store:
             for row in db.execute("""UPDATE proposals SET status = 'expired', finished_at = now()
                                      WHERE status = 'waiting' AND expires_at <= now() RETURNING *""").fetchall():
                 _remember(db, row, "approval-service", "Nobody decided in time")
+                outbox.add_event(db, row, "approval-service")
 
 
 def _remember(db, row: dict, by: str, note: str | None = None) -> None:

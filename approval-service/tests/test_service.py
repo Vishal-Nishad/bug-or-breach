@@ -3,8 +3,10 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 import httpx
+import psycopg
 import pytest
 import yaml
+from jsonschema import Draft202012Validator, FormatChecker
 
 from app.approvals import BY_HAND, DIAGNOSIS, MAX_TRIES, TRAFFIC_ACTIONS
 from conftest import AGENT, decide, proposal, send
@@ -279,6 +281,60 @@ def test_a_proposal_that_is_too_large(service):
     huge = proposal()
     huge["evidence"][0]["result"] = {"text": "x" * 300_000}
     refused(service, huge, "too large", 413)
+
+
+# ---------- the events for Kafka ----------
+
+def told(sql, proposal_id):
+    """(status, by) of every event about this proposal. Each one must have the format in contracts/."""
+    contract = yaml.safe_load(open("contracts/events.asyncapi.yaml", encoding="utf-8"))
+    form = Draft202012Validator({**contract, "$ref": "#/components/messages/proposalChanged/payload"}, format_checker=FormatChecker())
+    rows = sql("SELECT id, destination, key, body FROM outbox ORDER BY position").fetchall()
+    for id, destination, key, event in rows:
+        form.validate(event)
+        assert (destination, key, event["id"]) == ("agent.actions", event["data"]["proposal_id"], str(id))
+    return [(e["data"]["status"], e["data"]["by"]) for *_, e in rows if e["data"]["proposal_id"] == proposal_id]
+
+
+def test_every_change_is_told_without_a_name(service, person, sql):
+    found = send(service)
+    decide(person, found, reason="v2 is slow for Anna Berg")
+    assert told(sql, found["proposal_id"]) == [("waiting", "agent"), ("acting", "person"), ("done", "approval-service")]
+    everything = sql("SELECT string_agg(body::text, '') FROM outbox").fetchone()[0]
+    assert "vishal" not in everything and "Anna" not in everything and "2292" not in everything
+
+
+def test_a_refusal_and_an_expired_proposal_are_told(service, person, sql):
+    refused_one, late = send(service), send(service)
+    decide(person, refused_one, "refuse")
+    sql("UPDATE proposals SET expires_at = now() WHERE id = %s", (late["proposal_id"],))
+    service.app.state.approvals.finish_old_work()
+    assert told(sql, refused_one["proposal_id"]) == [("waiting", "agent"), ("refused", "person")]
+    assert told(sql, late["proposal_id"]) == [("waiting", "agent"), ("expired", "approval-service")]
+
+
+def test_what_changes_nothing_is_not_told(service, person, controller, sql):
+    """A repeated proposal, a second click, and a try without an answer."""
+    body = proposal()
+    found = send(service, body)
+    assert service.post("/v1/proposals", json=body, headers=AGENT).status_code == 200
+    controller.problems = [httpx.ReadTimeout("no answer")]
+    decide(person, found)
+    assert decide(person, found).status_code == 409
+    sql("UPDATE proposals SET next_try_at = now()")
+    service.app.state.approvals.finish_old_work()
+    assert told(sql, found["proposal_id"]) == [("waiting", "agent"), ("acting", "person"), ("done", "approval-service")]
+
+
+def test_without_its_event_a_decision_does_not_count(service, person, controller, sql):
+    """Both or none. Otherwise the history in Kafka could miss a decision, and nobody would know."""
+    found = send(service)
+    sql("ALTER TABLE outbox RENAME TO away")
+    with pytest.raises(psycopg.errors.UndefinedTable):
+        decide(person, found)
+    sql("ALTER TABLE away RENAME TO outbox")
+    assert service.get(f"/v1/proposals/{found['proposal_id']}", headers=AGENT).json()["status"] == "waiting"
+    assert controller.calls == []
 
 
 # ---------- the shared formats ----------

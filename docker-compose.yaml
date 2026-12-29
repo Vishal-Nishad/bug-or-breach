@@ -412,6 +412,7 @@ services:
       MONITORING_DB_PASSWORD: ${MONITORING_DB_PASSWORD:-booking_monitoring_dev_password}
       APPROVALS_DB_PASSWORD: ${APPROVALS_DB_PASSWORD:-approvals_dev_password}
       AGENT_DB_PASSWORD: ${AGENT_DB_PASSWORD:-agent_dev_password}
+      EVENTS_DB_PASSWORD: ${EVENTS_DB_PASSWORD:-events_dev_password}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -419,6 +420,7 @@ services:
       - app-network
       - approval-data
       - agent-data
+      - event-data
     healthcheck:
       # With an address, because a new database first starts without one, only to run the scripts in init
       test:
@@ -745,6 +747,9 @@ networks:
     driver: bridge
   # Kafka, and the services that write or read its events
   events:
+    driver: bridge
+  # The database of the event service
+  event-data:
     driver: bridge
   # The evaluation asks the replay here, and the LLM provider
   evaluation:

@@ -54,7 +54,7 @@ def controller():
 def service(controller):
     """The real API with a real database. Only the controller is faked."""
     with psycopg.connect(URL, autocommit=True) as db:
-        db.execute("DROP TABLE IF EXISTS history, proposals")
+        db.execute("DROP TABLE IF EXISTS history, proposals, outbox")
     app = build_app(Store(URL), Controller("http://controller", "controller-token",
                                            httpx.Client(transport=httpx.MockTransport(controller))),
                     Auth("agent-token", "vishal", "right-password"), background=False)
