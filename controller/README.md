@@ -5,6 +5,7 @@ Splits traffic between v1 and v2, and rolls back a bad release.
 **Status:** working (Stage 1). API: [controller.openapi.yaml](../contracts/controller.openapi.yaml)
 
 - It writes a split file, Nginx reloads it, and the controller asks Nginx if the split is active. It has no access to Docker.
+- Every version start and every traffic change becomes an event in the Kafka topic `releases.events`. The change is saved first and sent afterwards. So the controller also works without Kafka, and sends the missing events later.
 - Changing traffic needs `CONTROLLER_TOKEN`. Reading does not.
 - `CANARY_MODE=advisory` only advises a rollback. `auto` rolls back when v2 fails twice in a row while v1 is healthy.
 
@@ -14,6 +15,7 @@ Splits traffic between v1 and v2, and rolls back a bad release.
 | `nginx.go` | Writes the split and waits for the confirmation |
 | `rule.go` | The simple automatic rule |
 | `api.go` | HTTP API |
+| `kafka.go` | Sends the events, in the right order and until Kafka has them |
 | `tracing.go` | Adds the change to the trace of the incident |
 
 ## Give v2 its traffic back

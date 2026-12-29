@@ -283,6 +283,20 @@ func prometheus(t *testing.T, v1, v2 *Health, up *bool) string {
 	return server.URL
 }
 
+func TestOnlyTheTwoVersionsCanStart(t *testing.T) {
+	s := newSetup(t, "advisory")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"status":"success","data":{"result":[{"metric":{"version":"v1"},"value":[0,"1000"]},{"metric":{"version":"unknown"},"value":[0,"2000"]}]}}`)
+	}))
+	defer server.Close()
+	s.rule.Prometheus = server.URL
+	s.rule.Check(context.Background())
+	events := s.canary.EventsSince(time.Unix(0, 0))
+	if len(events) != 1 || events[0].Version != "v1" {
+		t.Fatalf("%+v", events)
+	}
+}
+
 func TestAutoModeRollsBackAfterTwoBadChecks(t *testing.T) {
 	v1, v2, up := Health{500, 0, 48}, Health{60, 0, 2006}, true
 	s := newSetup(t, "auto")

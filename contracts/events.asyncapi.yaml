@@ -20,12 +20,35 @@ channels:
     messages:
       releaseStarted: { $ref: "#/components/messages/releaseStarted" }
       trafficChanged: { $ref: "#/components/messages/trafficChanged" }
+  actions:
+    address: agent.actions
+    description: >
+      What the agent and the people did in an incident. The agent writes the events of an incident, with the ID of the
+      incident as the key. The approval service writes those of a proposal, with the ID of the proposal as the key. So the
+      events of one incident can arrive in a wrong order, and a reader must sort them by `time`
+    messages:
+      incidentOpened: { $ref: "#/components/messages/incidentOpened" }
+      incidentDiagnosed: { $ref: "#/components/messages/incidentDiagnosed" }
+      incidentClosed: { $ref: "#/components/messages/incidentClosed" }
+      proposalChanged: { $ref: "#/components/messages/proposalChanged" }
+  failed:
+    address: "{topic}.failed"
+    description: >
+      Messages that the event service could not save. The key and the value are the original ones, byte for byte, and the
+      headers say what was wrong. The original message also stays in its own topic. So after a repair, a replay is enough
+    parameters:
+      topic: { enum: [bookings.events, releases.events, agent.actions] }
+    messages:
+      failed: { $ref: "#/components/messages/failed" }
 operations:
   sendBookings: { action: send, channel: { $ref: "#/channels/bookings" } }
   sendReleases: { action: send, channel: { $ref: "#/channels/releases" } }
+  sendActions: { action: send, channel: { $ref: "#/channels/actions" } }
+  sendFailed: { action: send, channel: { $ref: "#/channels/failed" } }
 components:
   messages:
     bookingCreated:
+      name: bugorbreach.booking.created.v1
       payload:
         allOf:
           - $ref: "#/components/schemas/CloudEvent"
@@ -34,6 +57,7 @@ components:
               type: { const: bugorbreach.booking.created.v1 }
               data: { $ref: "#/components/schemas/Booking" }
     bookingChanged:
+      name: bugorbreach.booking.changed.v1
       payload:
         allOf:
           - $ref: "#/components/schemas/CloudEvent"
@@ -42,6 +66,7 @@ components:
               type: { const: bugorbreach.booking.changed.v1 }
               data: { $ref: "#/components/schemas/Booking" }
     releaseStarted:
+      name: bugorbreach.release.started.v1
       payload:
         allOf:
           - $ref: "#/components/schemas/CloudEvent"
@@ -56,6 +81,7 @@ components:
                   app_version: { type: string, enum: [v1, v2] }
                 additionalProperties: false
     trafficChanged:
+      name: bugorbreach.traffic.changed.v1
       payload:
         allOf:
           - $ref: "#/components/schemas/CloudEvent"
@@ -72,6 +98,83 @@ components:
                   by: { type: string, enum: [human, automatic rule] }
                   proposal_id: { type: string, description: Only if a person approved it }
                 additionalProperties: false
+    incidentOpened:
+      name: bugorbreach.incident.opened.v1
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              source: { const: /agent }
+              type: { const: bugorbreach.incident.opened.v1 }
+              data:
+                type: object
+                description: Somebody gave the agent an alert. Its text stays in the agent, because a person wrote it
+                required: [incident_id]
+                properties:
+                  incident_id: { type: string, format: uuid }
+                additionalProperties: false
+    incidentDiagnosed:
+      name: bugorbreach.incident.diagnosed.v1
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              source: { const: /agent }
+              type: { const: bugorbreach.incident.diagnosed.v1 }
+              data:
+                type: object
+                description: The words come from diagnosis.schema.json. The evidence is not here, because it is text of a model
+                required: [incident_id, root_cause, component, confidence, action]
+                properties:
+                  incident_id: { type: string, format: uuid }
+                  root_cause: { $ref: "diagnosis.schema.json#/properties/root_cause" }
+                  component: { $ref: "diagnosis.schema.json#/properties/component" }
+                  confidence: { $ref: "diagnosis.schema.json#/properties/confidence" }
+                  action: { $ref: "diagnosis.schema.json#/properties/action" }
+                  proposal_id: { type: string, format: uuid, description: Only if the agent proposes something }
+                additionalProperties: false
+    incidentClosed:
+      name: bugorbreach.incident.closed.v1
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              source: { const: /agent }
+              type: { const: bugorbreach.incident.closed.v1 }
+              data:
+                type: object
+                description: The work of the agent is over. Only `recovered` means that the system works again
+                required: [incident_id, outcome]
+                properties:
+                  incident_id: { type: string, format: uuid }
+                  outcome: { enum: [recovered, not_recovered, not_measured, refused, expired, failed, outdated, not_known, not_sent, no_proposal, agent_failed] }
+                additionalProperties: false
+    proposalChanged:
+      name: bugorbreach.proposal.changed.v1
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              source: { const: /approval-service }
+              type: { const: bugorbreach.proposal.changed.v1 }
+              data:
+                type: object
+                description: The new status of a proposal. Who decided stays in the approval service
+                required: [proposal_id, status, by]
+                properties:
+                  proposal_id: { type: string, format: uuid }
+                  status: { enum: [waiting, refused, expired, by_hand, acting, done, failed, outdated, not_known] }
+                  by: { enum: [agent, person, approval-service] }
+                additionalProperties: false
+    failed:
+      headers:
+        type: object
+        required: [failed-reason, failed-partition, failed-offset]
+        properties:
+          failed-reason: { type: string }
+          failed-partition: { type: string, description: Where the original message is }
+          failed-offset: { type: string }
+      payload: { description: The original value. It can be anything }
   schemas:
     CloudEvent:
       type: object

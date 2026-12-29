@@ -132,9 +132,11 @@ func (r *Rule) recordStarts(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for version, seconds := range started {
-		if err := r.Canary.RecordStart(version, time.Unix(int64(seconds), 0)); err != nil {
-			return err
+	for _, version := range []string{"v1", "v2"} { // anything else that uses this metric is no release
+		if seconds, ok := started[version]; ok {
+			if err := r.Canary.RecordStart(version, time.Unix(int64(seconds), 0)); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
