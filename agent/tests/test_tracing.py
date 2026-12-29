@@ -84,7 +84,7 @@ def groq(*replies):
             raise reply
         return reply
 
-    llm = LLM(Settings(api_key="secret-key", model="openai/gpt-oss-20b", temperature=0.0, cache_mode="off"),
+    llm = LLM(Settings(api_key="secret-key", model="openai/gpt-oss-20b", temperature=0.0),
               httpx.MockTransport(network), lambda s: None)
     llm.requests = requests
     return llm

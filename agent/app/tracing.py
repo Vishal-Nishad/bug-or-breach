@@ -186,7 +186,7 @@ def llm_call(settings, max_tokens: int, wants_json: bool):
     }, SpanKind.CLIENT)
 
 
-def llm_reply(current: Span, data: dict, from_cache: bool, limits: dict) -> None:
+def llm_reply(current: Span, data: dict, is_saved: bool, limits: dict) -> None:
     usage = data.get("usage") or {}
     left = limits.get("remaining-requests", "")
     current.set_attributes(_known({
@@ -195,7 +195,7 @@ def llm_reply(current: Span, data: dict, from_cache: bool, limits: dict) -> None
         "gen_ai.usage.input_tokens": usage.get("prompt_tokens"),
         "gen_ai.usage.output_tokens": usage.get("completion_tokens"),
         "gen_ai.usage.reasoning.output_tokens": (usage.get("completion_tokens_details") or {}).get("reasoning_tokens"),
-        OURS + "llm.from_cache": from_cache, OURS + "llm.requests_left": int(left) if left.isdigit() else None,
+        OURS + "llm.saved_answer": is_saved, OURS + "llm.requests_left": int(left) if left.isdigit() else None,
     }))
 
 

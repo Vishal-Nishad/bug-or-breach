@@ -65,6 +65,7 @@ class Worker:
         config = {"configurable": {"thread_id": id}, "recursion_limit": 50}
         saved = await self._graph().aget_state(config)
         if saved.interrupts:
+            await self._tell_diagnosis(id, saved.values)
             go_on, seconds = await self._stop_is_over(saved.interrupts[0].value, datetime.fromisoformat(saved.created_at))
             if go_on is None:
                 await self._store.wait(id, seconds)
@@ -79,7 +80,13 @@ class Worker:
         if saved.interrupts:
             await self._store.wait(id, 0)
         else:
+            await self._tell_diagnosis(id, saved.values)
             await self._store.finish(id, saved.values["report"])
+
+    async def _tell_diagnosis(self, id: str, state: dict) -> None:
+        """After the step `propose`, the diagnosis is final. `_run` tells it at once. The other calls are for the case that
+        the agent stopped directly before that, because LangGraph saves its state by itself."""
+        await self._store.diagnosed(id, state["diagnosis"], state["proposal"])
 
     async def _stop_is_over(self, stop: dict, since: datetime) -> tuple[Command | None, float]:
         """Give the value to continue with, or (None, seconds to wait)."""
@@ -110,11 +117,13 @@ class Worker:
                 async with self._make_tools() as tools:
                     graph = self._graph(llm, tools, said.append)
                     # "sync" saves each step before the next one starts, so a proposal's ID is saved before it is sent
-                    async for _ in graph.astream(go_on, config, stream_mode="updates", durability="sync"):
+                    async for update in graph.astream(go_on, config, stream_mode="updates", durability="sync"):
                         await self._save_steps(id, said)
+                        if "propose" in update:
+                            await self._tell_diagnosis(id, update["propose"])
                 await self._save_steps(id, said)
             except Exception as e:
-                raise _first_cause(e)
+                raise first_cause(e)
 
     async def _save_steps(self, id: str, said: list[str]) -> None:
         while said:
@@ -126,7 +135,7 @@ class Worker:
         return build_agent(llm, tools, on_step, self._approvals, self._saver)
 
 
-def _first_cause(e: Exception) -> Exception:
+def first_cause(e: Exception) -> Exception:
     """The MCP client puts every error into an ExceptionGroup, also errors that have nothing to do with it."""
     while getattr(e, "exceptions", None):
         e = e.exceptions[0]
@@ -158,7 +167,7 @@ async def main() -> None:
         await asyncio.sleep(5)
     store = Store(await connect(url))
     await store.setup()
-    settings = dataclasses.replace(Settings.from_env(), cache_mode="off")  # live evidence needs a new answer
+    settings = Settings.from_env()
     worker = Worker(store, await open_saver(locked), approvals,
                     lambda model: LLM(dataclasses.replace(settings, model=model)))
     logger.info("ready")

@@ -6,16 +6,22 @@ import asyncio
 import json
 import os
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 import httpx
 import psycopg
 import pytest
+import yaml
+from jsonschema import Draft202012Validator, FormatChecker
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
+from referencing import Registry
+from referencing.jsonschema import DRAFT202012
 
 from app import after_proposal, worker
+from app.agent import MAX_DIAGNOSES
 from app.approvals import Approvals
 from app.diagnosis import Evidence
 from app.evidence import Tools
@@ -77,6 +83,7 @@ class World:
             self.reports.append(body)
             return httpx.Response(200, json=self.proposals[id])
         self.sent.append(body["proposal_id"])
+        self.sent_at = datetime.now(timezone.utc)
         self.saved_before_sending.append(is_saved(body["proposal_id"]))
         if self.refuses:
             return httpx.Response(409, json={"detail": "v2 gets no traffic already."})
@@ -220,6 +227,7 @@ def test_without_an_action_there_is_nothing_to_measure(world, status):
     assert (row["status"], row["report"]["outcome"]) == ("finished", status)
     assert ("approved" in row["report"]["text"]) == (status not in ("refused", "expired"))
     assert len(world.tool_calls) == before and world.reports == []
+    assert told()[-1] == ("closed", {"incident_id": str(row["id"]), "outcome": status})
 
 
 def test_an_action_that_did_not_help(world, monkeypatch):
@@ -229,6 +237,7 @@ def test_an_action_that_did_not_help(world, monkeypatch):
     world.v2_percent = 10  # v2 still gets traffic, and it is still slow
     row, steps = runs(world, NOBODY, times=5)
     assert row["report"]["outcome"] == "not_recovered" and world.reports[0]["outcome"] == "not_recovered"
+    assert told()[-1][1]["outcome"] == "not_recovered"
     assert sum(s.startswith("look") for s in steps) == 3
 
 
@@ -239,6 +248,7 @@ def test_broken_monitoring_is_not_a_recovery(world, monkeypatch):
     world.broken = {"compare_versions"}
     row, _ = runs(world, NOBODY, times=2)
     assert row["report"]["outcome"] == "not_measured" and "did not answer" in world.reports[0]["text"]
+    assert told()[-1][1]["outcome"] == "not_measured"
 
 
 def test_waiting_for_a_person_does_not_block_the_next_incident(world):
@@ -259,6 +269,7 @@ def test_old_evidence_is_never_sent(world, monkeypatch):
     monkeypatch.setattr(after_proposal, "MAX_EVIDENCE_AGE_SECONDS", -1)
     row, _ = runs(world, script(), alert="slow")
     assert row["report"]["outcome"] == "not_sent" and world.sent == []
+    assert told()[-1][1]["outcome"] == "not_sent"
 
 
 def test_healthy_and_unknown_need_no_person(world):
@@ -290,3 +301,74 @@ def test_saved_data_cannot_create_other_objects(world):
             return [serde.loads_typed(serde.dumps_typed(thing)) for thing in (Settings(), Evidence("ev_1", "t", {}, {}))]
     other, ours = asyncio.run(go())
     assert not isinstance(other, Settings) and isinstance(ours, Evidence)
+
+
+# ---------- the events for Kafka ----------
+
+CONTRACTS = Path(worker.__file__).resolve().parents[2] / "contracts"
+CONTRACT = yaml.safe_load((CONTRACTS / "events.asyncapi.yaml").read_text(encoding="utf-8"))
+OTHER_FILES = Registry(retrieve=lambda name: DRAFT202012.create_resource(json.loads((CONTRACTS / name).read_text(encoding="utf-8"))))
+
+
+def told() -> list[tuple[str, dict]]:
+    """(kind, data) of every event in the outbox. Each one must have the format in contracts/."""
+    names = {m["name"]: name for name, m in CONTRACT["components"]["messages"].items() if "name" in m}
+    with psycopg.connect(URL) as db:
+        rows = db.execute("SELECT id, destination, key, body FROM outbox ORDER BY position").fetchall()
+    for id, destination, key, event in rows:
+        schema = {**CONTRACT, "$ref": f"#/components/messages/{names[event['type']]}/payload"}
+        Draft202012Validator(schema, registry=OTHER_FILES, format_checker=FormatChecker()).validate(event)
+        assert (destination, key, event["id"]) == ("agent.actions", event["data"]["incident_id"], str(id))
+    assert [r[3]["time"] for r in rows] == sorted(r[3]["time"] for r in rows)
+    return [(event["type"].split(".")[2], event["data"]) for *_, event in rows]
+
+
+def test_an_incident_tells_what_happened(world):
+    row, _ = runs(world, script(), alert="booking of Anna Berg is slow")
+    world.decide("done")
+    runs(world, NOBODY, times=2)
+    incident = {"incident_id": str(row["id"])}
+    assert told() == [
+        ("opened", incident),
+        ("diagnosed", {**incident, "root_cause": "bad_release", "component": "booking-v2", "confidence": "high",
+                       "action": "rollback", "proposal_id": world.sent[0]}),
+        ("closed", {**incident, "outcome": "recovered"})]
+    with psycopg.connect(URL) as db:
+        everything, diagnosed_at = db.execute("SELECT string_agg(body::text, ''), (array_agg(body->>'time' ORDER BY position))[2]"
+                                              " FROM outbox").fetchone()
+    assert "Anna" not in everything and "vishal" not in everything and "2006" not in everything
+    assert datetime.fromisoformat(diagnosed_at) < world.sent_at  # otherwise the timeline shows the proposal first
+
+
+def test_the_diagnosis_is_told_once_also_after_a_crash(world, monkeypatch):
+    """LangGraph saves its state by itself, so the event cannot be in the same transaction."""
+    works = Store.diagnosed
+
+    async def the_power_fails(*_):
+        raise psycopg.OperationalError("the connection is lost")
+    monkeypatch.setattr(Store, "diagnosed", the_power_fails)
+    with pytest.raises(psycopg.OperationalError):
+        runs(world, script(), alert="slow")
+    monkeypatch.setattr(Store, "diagnosed", works)
+    runs(world, NOBODY, times=3)
+    assert [kind for kind, _ in told()] == ["opened", "diagnosed"]
+
+
+def test_an_incident_without_a_proposal_is_told_too(world):
+    runs(world, script(says("unknown", "none", "escalate", ())), alert="slow")
+    (_, _), (_, diagnosis), (_, end) = told()
+    assert (diagnosis["root_cause"], end["outcome"]) == ("unknown", "no_proposal") and "proposal_id" not in diagnosis
+
+
+def test_a_refused_diagnosis_is_never_told(world):
+    invented = says(claims=[("ev_1", "v2 p95 is 777 ms")])
+    llm = Script([ask(("compare_versions", {"minutes": 3}))] + [DONE] * MAX_DIAGNOSES, [invented] * MAX_DIAGNOSES)
+    runs(world, llm, alert="slow")
+    assert [(data.get("root_cause"), data.get("outcome")) for _, data in told()] == [
+        (None, None), ("unknown", None), (None, "no_proposal")]
+
+
+def test_an_agent_that_gives_up_closes_the_incident(world):
+    runs(world, Script([RuntimeError("always")] * worker.MAX_TRIES, []), times=worker.MAX_TRIES + 1, alert="slow")
+    assert [(kind, data.get("outcome")) for kind, data in told()] == [("opened", None), ("closed", "agent_failed")]
+

@@ -4,7 +4,7 @@ import json
 import httpx
 import pytest
 
-from app.llm import LLM, LLMUnavailable, Settings
+from app.llm import LLM, BadOutput, LimitReached, LLMUnavailable, Settings
 
 ASK = [{"role": "user", "content": "Why is it slow?"}]
 
@@ -21,10 +21,15 @@ def tool_reply(arguments):
                                  "function": {"name": "compare_versions", "arguments": arguments}}])
 
 
+class Saved(dict):
+    """Answers from before, as the evaluation keeps them."""
+    put = dict.__setitem__
+
+
 @pytest.fixture
-def make(tmp_path):
+def make():
     """Build an LLM that answers with the given replies, one after another."""
-    def build(*replies, **settings):
+    def build(*replies, saved=None, **settings):
         queue, sent, waits = list(replies), [], []
 
         def handler(request):
@@ -34,8 +39,8 @@ def make(tmp_path):
                 raise reply
             return reply
 
-        options = {"api_key": "secret-key", "cache_dir": str(tmp_path), **settings}
-        llm = LLM(Settings(**options), transport=httpx.MockTransport(handler), sleep=waits.append)
+        options = {"api_key": "secret-key", **settings}
+        llm = LLM(Settings(**options), transport=httpx.MockTransport(handler), sleep=waits.append, saved=saved)
         llm.sent, llm.waits = sent, waits
         return llm
     return build
@@ -58,24 +63,45 @@ def test_bad_tool_arguments_are_reported_not_raised(make, arguments):
     assert call.arguments == {} and call.error
 
 
-def test_same_question_is_answered_from_the_cache(make):
-    llm = make(ok("first"))
-    assert llm.chat(ASK).from_cache is False
-    again = llm.chat(ASK)
-    assert (again.content, again.from_cache, len(llm.sent)) == ("first", True, 1)
-
-
-def test_a_different_question_is_not_answered_from_the_cache(make):
+def test_without_saved_answers_every_question_is_asked(make):
+    """So it is on the live system, where the evidence changes every second."""
     llm = make(ok("one"), ok("two"))
-    llm.chat(ASK)
-    assert llm.chat([{"role": "user", "content": "Something else"}]).content == "two"
+    assert [llm.chat(ASK).content, llm.chat(ASK).content] == ["one", "two"]
 
 
-def test_cache_only_never_calls_the_provider(make):
-    llm = make(cache_mode="only")
-    with pytest.raises(LLMUnavailable, match="No saved answer"):
-        llm.chat(ASK)
-    assert llm.sent == []
+def test_a_saved_answer_is_used_again_and_costs_the_same(make):
+    saved = Saved()
+    first, again = make(ok("first"), saved=saved), make(saved=saved)
+    assert first.chat(ASK).is_saved is False
+    reply = again.chat(ASK)
+    assert (reply.content, reply.is_saved, again.sent) == ("first", True, [])
+    # The evaluation reports calls and tokens, and they must not depend on when the answer was given
+    assert (again.calls, again.tokens, again.seconds) == (first.calls, first.tokens, first.seconds) == (1, 15, first.seconds)
+
+
+@pytest.mark.parametrize("change", [{"model": "another"}, {"temperature": 0.9}, {"api_url": "https://else.where/chat"}])
+def test_an_answer_only_fits_to_exactly_the_same_question(make, change):
+    saved = Saved()
+    make(ok("old"), saved=saved).chat(ASK)
+    assert make(ok("new"), saved=saved, **change).chat(ASK).content == "new"
+    assert make(ok("new"), saved=saved).chat([{"role": "user", "content": "Something else"}]).content == "new"
+
+
+def test_a_model_that_cannot_write_a_valid_answer_is_saved_too(make):
+    saved = Saved()
+    with pytest.raises(BadOutput):
+        make(*[httpx.Response(400, json={"error": {"code": "tool_use_failed"}})] * 4, saved=saved).chat(ASK)
+    with pytest.raises(BadOutput, match="tool_use_failed"):
+        make(saved=saved).chat(ASK)
+
+
+@pytest.mark.parametrize("problem", [httpx.Response(429, headers={"retry-after": "3600"}), httpx.Response(401),
+                                     httpx.Response(200, json={"choices": []})])
+def test_a_problem_of_the_provider_is_not_saved(make, problem):
+    saved = Saved()
+    with pytest.raises(LLMUnavailable):
+        make(problem, saved=saved).chat(ASK)
+    assert saved == {}
 
 
 def test_waits_as_long_as_the_provider_asks(make):
@@ -86,9 +112,23 @@ def test_waits_as_long_as_the_provider_asks(make):
 
 def test_stops_at_once_when_the_daily_limit_is_reached(make):
     llm = make(httpx.Response(429, headers={"retry-after": "3600"}))
-    with pytest.raises(LLMUnavailable, match="3600 seconds"):
+    with pytest.raises(LimitReached, match="3600 seconds"):
         llm.chat(ASK)
     assert llm.waits == []
+
+
+def test_waiting_for_a_limit_is_not_a_failed_try(make):
+    """On the free plan, the first real evaluation had two limits and one broken answer, and then no tries were left."""
+    limit = httpx.Response(429, headers={"retry-after": "9"})
+    llm = make(limit, limit, httpx.Response(500), limit, httpx.Response(500), limit, httpx.Response(500), ok())
+    assert llm.chat(ASK).content == "done"
+
+
+def test_all_waits_for_a_limit_together_are_not_too_long(make):
+    llm = make(*[httpx.Response(429, headers={"retry-after": "25"})] * 3)
+    with pytest.raises(LimitReached):
+        llm.chat(ASK)
+    assert llm.waits == [25.0, 25.0]  # a third one would be more than 65 seconds
 
 
 def test_retries_server_and_network_errors(make):
@@ -124,10 +164,9 @@ def test_does_not_repeat_a_request_that_cannot_work(make, status):
     assert len(llm.sent) == 1
 
 
-def test_unreadable_reply_is_unavailable_and_not_saved(make, tmp_path):
+def test_unreadable_reply_is_unavailable(make):
     with pytest.raises(LLMUnavailable):
-        make(httpx.Response(200, json={"choices": []})).chat(ASK)
-    assert list(tmp_path.iterdir()) == []
+        make(httpx.Response(200, text="no json")).chat(ASK)
 
 
 def test_missing_key_is_a_clear_error(make):
@@ -143,7 +182,3 @@ def test_tools_and_schema_together_are_refused(make):
     with pytest.raises(ValueError):
         make().chat(ASK, tools=[{}], schema={"type": "object"})
 
-
-def test_unknown_cache_mode_is_refused():
-    with pytest.raises(ValueError, match="LLM_CACHE"):
-        Settings(cache_mode="onyl")
