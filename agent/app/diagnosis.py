@@ -26,7 +26,7 @@ ACTIONS = {
 }
 COMPONENTS = {
     "bad_release": {"booking-v2"},  # v2 is the only version that is being released
-    "dependency": {"redis", "postgres", "rabbitmq"},
+    "dependency": {"redis", "postgres", "rabbitmq", "kafka"},
     "no_fault": {"none"},
 }
 # The tool that can show each cause. The tools for the last three come in Stage 3.
@@ -46,6 +46,8 @@ TIMES_SLOWER = 3
 STILL_HAPPENING_SECONDS = 120
 TIMES_MORE_REQUESTS = 1.5  # not 2: only finished requests are counted, and in a rush the app cannot finish many more
 USUAL_POINTS = 3           # with fewer moments before, nobody can say what is usual
+LONG_TRANSACTION_SECONDS = 60
+ALMOST_ALL = 0.95          # of the connections. The last ones are only for the administrator
 
 
 @dataclass(frozen=True)
@@ -73,9 +75,10 @@ def _problems(diagnosis: dict, evidence: list[Evidence]) -> list[str]:
 
     if diagnosis["action"] not in ACTIONS[cause]:
         problems.append(f"The action {diagnosis['action']} does not fit {cause}. Use one of {sorted(ACTIONS[cause])}.")
-    if diagnosis["component"] not in COMPONENTS.get(cause, {diagnosis["component"]}):
-        problems.append(f"The component {diagnosis['component']} does not fit {cause}. "
-                        f"Use one of {sorted(COMPONENTS[cause])}.")
+    fits = diagnosis["component"] in COMPONENTS.get(cause, {diagnosis["component"]})
+    if not fits:
+        problems.append(f"The component {diagnosis['component']} does not fit {cause}. The component is the part that must be fixed, "
+                        f"not the part where users notice the problem. Use one of {sorted(COMPONENTS[cause])}.")
 
     for item in diagnosis["evidence"]:
         source = known.get(item["id"])
@@ -97,8 +100,8 @@ def _problems(diagnosis: dict, evidence: list[Evidence]) -> list[str]:
         return problems  # saying "I do not know" needs no proof
 
     checks = [e for e in evidence if e.tool == "check_dependencies" and e.result is not None]
-    if cause == "no_fault" and checks and _stopped(checks[-1]):  # also when the diagnosis does not mention it
-        problems.append(f"{checks[-1].id} shows a dependency that does not answer, so there is a fault.")
+    if cause == "no_fault" and checks and _not_working(checks[-1]):  # also when the diagnosis does not mention it
+        problems.append(f"{checks[-1].id} shows a dependency that does not work, so there is a fault.")
 
     cited = [known[i["id"]] for i in diagnosis["evidence"] if i["id"] in known and known[i["id"]].result is not None]
     if not cited:
@@ -108,11 +111,15 @@ def _problems(diagnosis: dict, evidence: list[Evidence]) -> list[str]:
                         "Only query_metric with requests_per_second can show that.")
     elif cause in NEEDS and NEEDS[cause] not in {e.tool for e in cited}:
         problems.append(f"{cause} can only be shown by {NEEDS[cause]}, and no result from it was used.")
+    elif cause == "dependency" and not fits:
+        pass  # what the evidence says about the wrong part does not help
     elif cause == "dependency" and not any(diagnosis["component"] in e.text().lower() for e in cited):
         problems.append(f"None of the evidence used mentions {diagnosis['component']}.")
     elif cause == "dependency" and not any(_fails_now(diagnosis["component"], e) for e in cited):
         problems.append(f"The evidence used does not show that {diagnosis['component']} problems are still happening. "
                         "Compare 'last' with 'until_utc' in the booking logs. Old errors may belong to an earlier problem.")
+    elif cause == "dependency" and (reason := _hurts_only_one_version(diagnosis["component"], cited, evidence)):
+        problems.append(reason)
     elif NEEDS.get(cause) == "compare_versions":
         comparisons = [e for e in cited if e.tool == "compare_versions"]
         reasons = [_contradiction(cause, e) for e in comparisons]
@@ -128,20 +135,51 @@ def _not_there(number: str, source: Evidence, evidence: list[Evidence]) -> str:
     return f"{number} is not in any result. Copy numbers exactly and do not calculate new ones."
 
 
-def _stopped(check_dependencies: Evidence) -> set[str]:
-    """The dependencies that do not answer. None means not measured, so that does not count."""
-    found = check_dependencies.result["dependencies"]
-    return {name for name, state in found.items() if state["reachable_now"] is False}
+def _not_working(check_dependencies: Evidence) -> set[str]:
+    """The dependencies that do not answer, or answer but block everybody. None means not measured, so it does not count."""
+    return {name for name, state in check_dependencies.result["dependencies"].items()
+            if state["reachable_now"] is False or _blocks_everybody(state)}
+
+
+def _blocks_everybody(postgres: dict) -> bool:
+    """Only Postgres has these numbers. A short wait for a lock is normal, and so is a long report nobody waits for."""
+    waiting, oldest, used, allowed = (postgres.get(name) or 0 for name in (
+        "sessions_waiting_for_a_lock", "longest_transaction_seconds", "connections_used", "connections_allowed"))
+    return (waiting > 0 and oldest >= LONG_TRANSACTION_SECONDS) or (allowed > 0 and used >= ALMOST_ALL * allowed)
 
 
 def _fails_now(component: str, evidence: Evidence) -> bool:
     """Does it not answer, or do its users still log errors about it? Its own log cannot tell us that."""
     if evidence.tool == "check_dependencies":
-        return component in _stopped(evidence)
+        return component in _not_working(evidence)
     if evidence.tool != "search_logs" or evidence.result["component"] == component:
         return False
     return any(component in group["example"].lower() and still_happening(evidence.result, group)
                for group in evidence.result["groups"])
+
+
+def _hurts_only_one_version(component: str, cited: list[Evidence], evidence: list[Evidence]) -> str | None:
+    """Both versions use the same dependencies, so one that fails hurts both. This is only about proof from the logs:
+    a dependency that does not answer has failed, also if one version does not feel it yet."""
+    if any(e.tool == "check_dependencies" and component in _not_working(e) for e in cited):
+        return None
+    logs = [e for e in cited if _fails_now(component, e)]
+    hurt = {version for e in logs for version in _versions_with_errors(component, e)}
+    comparison = next((e for e in reversed(evidence) if e.tool == "compare_versions" and e.result is not None), None)
+    if len(hurt) != 1 or comparison is None:
+        return None
+    other, state = next((name, state) for name, state in comparison.result["versions"].items() if name not in hurt)
+    if failing(state) or state["now"]["requests"] < MIN_REQUESTS:
+        return None
+    return (f"{logs[0].id} shows errors about {component} only in {hurt.pop()}, and {comparison.id} shows that {other} works. "
+            f"Both use the same {component}, so this does not show that {component} fails.")
+
+
+def _versions_with_errors(component: str, logs: Evidence) -> set[str]:
+    """A search in one version also counts the same lines in the other one."""
+    found = {g["version"] for g in logs.result["groups"] if component in g["example"].lower() and still_happening(logs.result, g)}
+    other = logs.result.get("other_version")
+    return found | {other["version"]} if other and other["matching_lines"] else found
 
 
 def still_happening(logs: dict, group: dict) -> bool:

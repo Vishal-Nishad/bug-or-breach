@@ -40,8 +40,7 @@ def print_anything() -> None:
 
 
 async def run(alert: str, model: str) -> int:
-    # Live evidence changes every second, so a saved answer must not be used here
-    llm = LLM(dataclasses.replace(Settings.from_env(), model=model, cache_mode="off"))
+    llm = LLM(dataclasses.replace(Settings.from_env(), model=model))
     start = time.monotonic()
     tools = Tools()
     try:

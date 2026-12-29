@@ -1,5 +1,4 @@
 """Check the real LLM: `python -m app.check_llm` from the agent folder. Uses 2 requests."""
-import dataclasses
 import json
 from pathlib import Path
 
@@ -32,7 +31,7 @@ SCHEMA = {
 
 def main():
     load_dotenv(Path(__file__).resolve().parents[2] / ".env")
-    llm = LLM(dataclasses.replace(Settings.from_env(), cache_mode="off"))
+    llm = LLM(Settings.from_env())
     messages = [
         {"role": "system", "content": "You investigate failures. Use evidence only. Say unknown if you are not sure."},
         {"role": "user", "content": "Users say booking became slow in the last 10 minutes. Find the cause."},
