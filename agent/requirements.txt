@@ -1,4 +1,5 @@
 httpx==0.28.1
+jsonschema==4.25.1
 langgraph==1.2.25
 langgraph-checkpoint-postgres==3.2.1
 mcp==2.3.0
@@ -8,3 +9,4 @@ opentelemetry-sdk==1.46.2
 psycopg[binary]==3.3.11
 pytest==8.4.2
 python-dotenv==1.2.1
+pyyaml==6.0.3

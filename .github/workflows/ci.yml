@@ -1,0 +1,97 @@
+# Every job uses the same commands as on a laptop, so a failure here can be repeated there.
+# No job needs a secret: the tests use fake replies of the LLM, and the evaluation uses saved ones.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Tests of ${{ matrix.service }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { service: app, before: docker compose up -d --wait postgres redis }
+          - { service: approval-service, before: docker compose up -d --wait postgres }
+          - { service: agent, before: docker compose up -d --wait postgres }
+          # This builds the search index first, because the tests search in the real one
+          - { service: mcp-server, before: docker compose run --rm runbooks-index }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: cp .env.example .env
+      - run: docker compose build ${{ matrix.service }}
+      - run: ${{ matrix.before }}
+      - run: docker compose run --rm --no-deps ${{ matrix.service }} python -m pytest -q
+
+  controller:
+    name: Tests of controller
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run: { working-directory: controller }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version-file: controller/go.mod, cache-dependency-path: controller/go.sum }
+      - run: test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  web:
+    name: Tests of web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: docker compose build web # its Dockerfile checks the types and runs the tests before it builds the page
+
+  evaluation:
+    name: Evaluation of the agent
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - run: pip install pytest==8.4.2
+      - run: python -m pytest -q chaos/tests evals/tests
+      # The recorded incidents with the saved answers must still give the published results. If a change to a prompt, a tool
+      # or the evidence check changes a question to the LLM, its answer is missing here, and the job fails
+      - run: python evals/run.py --check
+
+  system:
+    name: The whole system, from a booking to a rollback
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - run: pip install jsonschema==4.25.1 pyyaml==6.0.3
+      - run: cp .env.example .env
+      - run: ./scripts/generate-dev-certs.ps1
+        shell: pwsh
+      # Everything except the agent, because it needs the key of an LLM, and the tools only for people
+      - run: >-
+          docker compose up -d --build nginx outbox-relay celery_worker mailhog mcp-server web
+          kafka-topics kafka-exporter postgres-exporter redis-exporter
+      - run: python scripts/smoke_test.py
+      - if: failure()
+        run: docker compose ps --all; docker compose logs --tail 50

@@ -38,5 +38,8 @@ Only investigate, without approval and saved state:
 | `app/investigate.py` | Command: only investigate. Saves each investigation in `runs/` |
 | `app/tracing.py` | Everything about the spans: their names, and what may be in them |
 | `app/llm.py` | The only code that calls the LLM provider: retries, limits, saved answers |
+| `app/evaluate.py` | Investigates recorded incidents for the [evaluation](../evals/README.md). It does not know the right answers |
+| `app/one_call.py` | Only for the comparison: one question to the LLM with all measurements, without an agent |
+| `app/judge.py` | Another model reads every claim next to its measurement. Only in the evaluation |
 | `app/check_llm.py` | Checks the real provider with 2 requests |
 | `tests/` | Tests with a scripted model, no LLM calls. `test_worker.py` needs the database, so it runs only in the container |

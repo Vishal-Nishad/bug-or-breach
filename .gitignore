@@ -56,8 +56,5 @@ bin/
 # Private planning notes
 PROJECT_PLAN.md
 
-# Saved LLM answers
-.llm_cache/
-
 # Records of investigations
 agent/runs/

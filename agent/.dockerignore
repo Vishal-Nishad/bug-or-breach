@@ -1,6 +1,5 @@
 __pycache__/
 .venv/
-.llm_cache/
 .pytest_cache/
 runs/
 *.md

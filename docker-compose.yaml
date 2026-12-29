@@ -95,6 +95,8 @@ services:
   alloy:
     image: grafana/alloy:v1.23.0
     command: ["run", "--storage.path=/var/lib/alloy/data", "--disable-reporting", "/etc/alloy/config.alloy"]
+    environment:
+      PROJECT: ${COMPOSE_PROJECT_NAME}  # Compose sets it. Only the logs of this project are read
     volumes:
       - ./infra/observability/alloy:/etc/alloy:ro
       - alloy_data:/var/lib/alloy/data
@@ -253,7 +255,7 @@ services:
 
   # Agent: investigates, proposes, waits for a person, and then checks whether it helped
   agent:
-    build:
+    build: &agent-build
       context: ./agent
       additional_contexts:
         contracts: ./contracts
@@ -290,6 +292,51 @@ services:
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
+  # The next two are only for the evaluation, and `docker compose up` does not start them. evals/run.py does.
+  # Replay: the same tools as the MCP server, but they show recorded incidents
+  replay:
+    profiles: [evaluation]
+    build: *mcp-server-build
+    command: ["python", "-m", "app.replay"]
+    environment:
+      RUNBOOKS_URL: postgresql://runbooks_reader:${RUNBOOKS_READER_PASSWORD:-runbooks_reader_dev_password}@runbooks-db:5432/runbooks
+    volumes:
+      - ./evals/snapshots:/snapshots:ro
+    depends_on:
+      runbooks-index:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 60  # it first checks that every recording is complete
+    networks:
+      - evaluation
+      - runbooks
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Evaluation: the agent, and what it is compared with, on the recorded incidents. The list of right answers is not here
+  evaluation:
+    profiles: [evaluation]
+    build: *agent-build
+    environment:
+      REPLAY_URL: http://replay:8000
+      ANSWERS: /answers
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_API_URL: ${GROQ_API_URL:-}
+      GROQ_TIMEOUT_SECONDS: ${GROQ_TIMEOUT_SECONDS:-}
+    volumes:
+      - ./evals/answers:/answers
+    networks:
+      - evaluation
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
   # Website: the page where a person approves or refuses
   web:
     build: ./web
@@ -322,6 +369,9 @@ services:
 
   postgres-exporter:
     image: prometheuscommunity/postgres-exporter:v0.21.1
+    # The size of a locked table cannot be read. This part would wait for the lock, and then we would see nothing at all
+    # about Postgres exactly when a lock is the problem.
+    command: ["--no-collector.stat_user_tables"]
     environment:
       DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB:-reservations}?sslmode=disable&connect_timeout=2
       # This login can read statistics, but no guests or bookings. See infra/postgres/init/02-monitoring.sh
@@ -370,9 +420,10 @@ services:
       - approval-data
       - agent-data
     healthcheck:
+      # With an address, because a new database first starts without one, only to run the scripts in init
       test:
         - CMD-SHELL
-        - 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"'
+        - 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"'
       interval: 5s
       timeout: 5s
       retries: 10
@@ -429,8 +480,8 @@ services:
       KAFKA_BROKERS: kafka:9092
     # It waits for its brokers by itself. If one is down, it still serves the other
     depends_on:
-      postgres:
-        condition: service_healthy
+      app:
+        condition: service_healthy  # creates the database tables
       rabbitmq:
         condition: service_started
       kafka:
@@ -570,7 +621,8 @@ services:
     image: danielqsj/kafka-exporter:v1.12.0
     command: ["--kafka.server=kafka:9092"]
     depends_on:
-      - kafka
+      kafka:
+        condition: service_healthy  # without Kafka it cannot start
     networks:
       - app-network
       - events
@@ -693,6 +745,9 @@ networks:
     driver: bridge
   # Kafka, and the services that write or read its events
   events:
+    driver: bridge
+  # The evaluation asks the replay here, and the LLM provider
+  evaluation:
     driver: bridge
   # The search index of the runbooks. Only the MCP server and the job that builds the index. There is no way from here
   # to the internet

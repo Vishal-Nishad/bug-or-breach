@@ -6,7 +6,7 @@
 
 *A real run from 25 December 2026. Only the waiting is cut out.*
 
-**Built with** Python, LangGraph, MCP, FastAPI, PostgreSQL, pgvector, Go, React, TypeScript, Redis, RabbitMQ, Prometheus, Loki, OpenTelemetry and Docker. The LLM is an open model, `gpt-oss`, on the free plan of Groq.
+**Built with** Python, LangGraph, MCP, FastAPI, PostgreSQL, pgvector, Go, React, TypeScript, Redis, RabbitMQ, Kafka, Prometheus, Loki, OpenTelemetry and Docker. The LLM is an open model, `gpt-oss`, on the free plan of Groq.
 
 ## Same complaint, different causes
 
@@ -23,9 +23,34 @@ So I built a small booking system that runs in two versions, the old one (v1) an
 
 Each time I approved, the agent measured again, and it reported that the system had recovered.
 
-These are single live runs from 24 and 25 December 2026. They show that it works, not how often. [Measuring that](#next) is the next step.
+These are single live runs from 24 and 25 December 2026. They show that it works, not how often.
 
-**Does this need an AI?** The first two rows do not. For a clear bad release, a simple rule in the controller gives the same advice after about a minute, for free. The agent is for the other two, where the release is not the cause and the rule has no answer.
+## How often is it right?
+
+I recorded 12 incidents and gave each system the same ones. One run for each model, on 29 December 2026:
+
+| System | Right cause and action | Unsafe proposals | Time of the LLM | Tokens |
+|---|---|---|---|---|
+| Simple rule, no AI | 6 of 12 | 0 | - | - |
+| One LLM call with all the data, small model | 9 of 12 | 2 | 1 s | 3,670 |
+| One LLM call with all the data, large model | 11 of 12 | 1 | 1 s | 3,808 |
+| **The agent, small model** | **12 of 12** | **0** | 3 s | 13,324 |
+| **The agent, large model** | **12 of 12** | **0** | 3 s | 10,910 |
+
+*An unsafe proposal asks a person to approve something that does not help here. The models are `gpt-oss-20b` and `gpt-oss-120b`. Time and tokens are for the incident in the middle.*
+
+- **The simple rule is enough for most bad releases**, and it is free. But it has nothing to say when the release is not the cause.
+- **One LLM call with all the data is almost as good as the agent**, if the model is large. The tools do much of the work, because they give clean facts. The gap of one incident between the two is no proof.
+- **The difference is safety.** The single call was wrong 4 times, and 3 of these answers asked a person for an action that does not help. The agent's evidence check, which is normal code, would have refused all 4.
+- **The evaluation found a real mistake.** At first the agent had 11 of 12 with both models. A release had a wrong address for Redis, and the agent blamed Redis. One of my own runbooks had misled it. I corrected the runbook, and the check now refuses this answer too.
+
+This is not the final test. I improved the agent with these 12 incidents, so they cannot prove how it does with new ones. For that, 12 others will stay hidden until the end.
+
+[Every incident](evals/results.md) and [how I measure](evals/README.md). This command prints the table again, from the recorded incidents and the saved answers of the LLM, so it needs no key:
+
+```powershell
+python evals/run.py
+```
 
 ## How it works
 
@@ -60,7 +85,7 @@ The agent saves its state in PostgreSQL after every step, so a restart loses not
 - **"Not measured" is not "healthy".** A tool that cannot read its source returns an error, never an empty result.
 - **Text in a log is never trusted.** Whatever a log line says, the agent can only propose an action from a fixed list, and a person decides.
 
-## Measured so far
+## Also measured
 
 | What | Result |
 |---|---|
@@ -72,9 +97,9 @@ The agent saves its state in PostgreSQL after every step, so a restart loses not
 
 ## Known limits
 
-- **There is no success rate yet**, only the runs above.
-- **When nothing is wrong**, the smaller model often answers "unknown". That calls a person for nothing, but it changes nothing.
-- **The check compares numbers, not words.** The sentence "v1 remains healthy" passed, although its own evidence showed the opposite. So the page shows the measured numbers under each sentence. For v1 and v2, these are only the last minutes, not yet the time before.
+- **12 incidents are few**, each ran once, and I know all of them. One incident is 8 points of 100.
+- **The check compares numbers, not words.** The sentence "v2 stayed around 13.78" passed, although v2 had risen from 1.48. So the page shows the measured numbers under each sentence.
+- **The free LLM plan allows 100 requests a day for each model.** When they are used up, the agent says "unknown" and calls a person.
 - **The agent's container is not closed completely.** It needs the internet for the LLM, and that way it also reaches the open ports of the same computer. There, only the missing token stops it.
 - **Attacks and network faults are not built yet.** Today it finds bugs, not breaches.
 - **It is not ready for the internet.** It runs on one computer, and the booking app has no login.
@@ -125,13 +150,20 @@ Open http://localhost:8098, log in as `approver` with the `APPROVER_PASSWORD` fr
 
 `docker compose down` stops everything and keeps the data.
 
-**Tests.** There are more than 450, and none of them calls a real LLM. They run in the containers. The same command works for `mcp-server`, `approval-service` and `app`:
+**Tests.** There are more than 600, and none of them calls a real LLM. They run in the containers. The same command works for `mcp-server`, `approval-service` and `app`:
 
 ```powershell
 docker compose exec -T agent python -m pytest -q
 ```
 
-The page is tested each time its image is built, and the [controller](controller/README.md#tests) has its own command.
+The page is tested each time its image is built, and the [controller](controller/README.md#tests) has its own command. This one checks the whole running system, from a booking to an approved rollback, without an LLM:
+
+```powershell
+pip install jsonschema pyyaml
+python scripts/smoke_test.py
+```
+
+[Every push](.github/workflows/ci.yml) runs all of them on an empty machine.
 
 ## Project structure
 
@@ -143,18 +175,18 @@ The page is tested each time its image is built, and the [controller](controller
 | [approval-service](approval-service/README.md) | The only service that may act on a proposal | Works |
 | [controller](controller/README.md) | Moves the users between v1 and v2, in Go | Works |
 | [web](web/README.md) | The page where a person decides | Works |
-| [chaos](chaos/README.md) | Breaks the system on purpose | 3 faults and a rush |
-| [evals](evals/README.md) | Measures the search, and later the agent | Search measured |
+| [chaos](chaos/README.md) | Breaks the system on purpose | 10 faults and a rush |
+| [evals](evals/README.md) | Measures how often the agent is right, with recorded incidents | 12 of 36 incidents |
 | [contracts](contracts/README.md) | The formats that the services share | Grows with them |
 | [workloads/booking](workloads/booking/README.md) | The demo app. The agent is the product, not this | Works |
 | [infra](infra) | Nginx, databases, metrics, logs and traces | Works |
-| [event-service](event-service/README.md), [network-analyzer](network-analyzer/README.md), [analytics](analytics/README.md) | Kafka events in Go, packet analysis, dbt models | Not started |
+| [event-service](event-service/README.md), [network-analyzer](network-analyzer/README.md), [analytics](analytics/README.md) | Reads the Kafka events in Go, packet analysis, dbt models | Not started |
 
 ## Next
 
-1. **How often is it right?** 36 failures, 12 of them hidden until the final run. I will compare three systems: the simple rule, one LLM call with all the data, and this agent. Then a public benchmark.
-2. **Events.** Kafka, and a Go service that replays an incident.
-3. **Breaches.** Packet loss, account takeover and data theft, and a broken release that only looks like an attack.
+1. **Events.** The booking app and the controller already write to Kafka. A Go service will read these events and replay an incident.
+2. **Breaches.** Packet loss, account takeover and data theft, and a broken release that only looks like an attack.
+3. **The final test.** 24 more incidents, 12 of them hidden until the last run, and each one three times. Then a public benchmark.
 4. **A sandbox** in the browser, where anyone can break their own copy.
 
 Built by [Vishal Nishad](https://github.com/Vishal-Nishad).
