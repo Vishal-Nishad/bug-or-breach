@@ -1,0 +1,45 @@
+{
+ "92d4cab997fe1678d96041ef6c0e51a055478d954ee3206aa545c558d5940fb0": {
+  "reply": {
+   "id": "chatcmpl-fa5f74d7-72e1-4e37-92b1-6bc45be7d189",
+   "object": "chat.completion",
+   "created": 1798491045,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"bad_release\",\n  \"component\": \"booking-v2\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_7\",\n      \"claim\": \"ERROR logs from booking v2 show KeyError: 'PAYMENTS_URL'\"\n    },\n    {\n      \"id\": \"ev_8\",\n      \"claim\": \"nginx errors: \\\"app-v2 could not be resolved\\\" and \\\"connect() failed (111: Connection refused) while connecting to upstream\\\"\"\n    },\n    {\n      \"id\": \"ev_1\",\n      \"claim\": \"v2 is not reachable by monitoring and had 0 requests in the last minutes\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_5\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    },\n    {\n      \"cause\": \"attack\",\n      \"evidence_id\": \"ev_8\"\n    }\n  ],\n  \"action\": \"rollback\"\n}",
+      "reasoning": "We need output JSON. Identify issue: v2 errors KeyError, unreachable, p95 spikes in v1 at 20:47-48. v1 p95 increased to 241 ms likely due to upstream errors from v2 causing retries? Nginx logs show errors resolving app-v2 and connection refused. So v2 bad release causing errors and affecting overall latency. Root cause bad_release. Component booking-v2. Confidence high. Evidence: ev_7 (error logs v2), ev_8 (nginx cannot resolve app-v2, connection refused), ev_1 (v2 unreachable now). Ruled out: dependency (ev5 shows all ok), traffic (ev2 normal), attack none. Provide action rollback."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.055161292,
+    "prompt_tokens": 3595,
+    "prompt_time": 0.081604715,
+    "completion_tokens": 396,
+    "completion_time": 0.53455862,
+    "total_tokens": 3991,
+    "total_time": 0.616163335,
+    "prompt_tokens_details": {
+     "cached_tokens": 256
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 150
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_97a7cdb00c",
+   "x_groq": {
+    "id": "req_01maz6pysgeqavtxgt53fmg5xs",
+    "seed": 156855361
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.98
+ }
+}

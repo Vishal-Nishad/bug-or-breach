@@ -1,0 +1,15 @@
+# The private copy of the system in which evals/record.py records an incident. It has its own name, its own empty data and
+# no open ports, so it never comes near the system that you use, and two copies can run at the same time.
+services:
+  app: { image: bug-or-breach-eval-app, ports: !reset [] }
+  app-v2: { image: bug-or-breach-eval-app }
+  outbox-relay: { image: bug-or-breach-eval-worker }
+  celery_worker:
+    image: bug-or-breach-eval-worker
+    command: ["celery", "-A", "app.worker", "worker", "--loglevel=info", "--concurrency=1"]
+  controller: { image: bug-or-breach-eval-controller, ports: !reset [] }
+  mcp-server: { image: bug-or-breach-eval-mcp-server, ports: !reset [], depends_on: !reset {} }
+  locust: { image: bug-or-breach-eval-locust, ports: !reset [] }
+  nginx: { ports: !reset [] }
+  mailhog: { ports: !reset [] }
+  prometheus: { ports: !reset [] }

@@ -1,0 +1,42 @@
+{
+ "deb98e3374405ea4ae14b281031296ca68588d5d74836970eb247824000138be": {
+  "reply": {
+   "id": "chatcmpl-219144bf-3551-4f0c-b840-dbffbda92a18",
+   "object": "chat.completion",
+   "created": 1798486841,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"bad_release\",\n  \"component\": \"booking-v2\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_1\",\n      \"claim\": \"v2 server_error_percent is 21.2 now, up from 6.0 before\"\n    },\n    {\n      \"id\": \"ev_7\",\n      \"claim\": \"56 error log lines in last 3 minutes for v2, example: AttributeError in reservation handling\"\n    },\n    {\n      \"id\": \"ev_4\",\n      \"claim\": \"v2 server_error_percent rose from 0.0 to 23.53 in last 15 minutes\"\n    }\n  ],\n  \"ruled_out\": [],\n  \"action\": \"rollback\"\n}",
+      "reasoning": "We need to output JSON. Root cause bad_release likely due v2 errors. Evidence ev_1 shows v2 server_error_percent 21.2 now vs 6 before. ev_7 shows error logs for v2. So root_cause bad_release, component booking-v2, confidence high, action rollback maybe. Provide ruled_out none."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.287822342,
+    "prompt_tokens": 3432,
+    "prompt_time": 0.082551977,
+    "completion_tokens": 250,
+    "completion_time": 0.378737498,
+    "total_tokens": 3682,
+    "total_time": 0.461289475,
+    "completion_tokens_details": {
+     "reasoning_tokens": 71
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_fd94a72f1e",
+   "x_groq": {
+    "id": "req_01maz2pn9ge42rkg8eevb0de6r",
+    "seed": 1223872611
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.97
+ }
+}

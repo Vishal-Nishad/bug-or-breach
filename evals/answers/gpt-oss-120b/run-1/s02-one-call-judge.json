@@ -1,0 +1,38 @@
+{
+ "da4b25ae854337476dc6e35859892be308d24e0753c1cf9e30e0736c70ecbda3": {
+  "reply": {
+   "id": "chatcmpl-e64d1823-23a0-4e75-9abd-666e0711aef9",
+   "object": "chat.completion",
+   "created": 1798515238,
+   "model": "qwen/qwen3.8-27b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"claims\": [{\"number\": 1, \"reason\": \"The measurement explicitly lists v2's server_error_percent as 21.2 in the 'now' state and 6.0 in the 'before' state, supporting the claim that it is 21.2 now, up from 6.0 before.\", \"supported\": true}, {\"number\": 2, \"reason\": \"The measurement shows 56 matching lines with level ERROR for version v2. The example line contains 'AttributeError' and references '/api/v1/reservations/', which supports the description of an AttributeError in reservation handling.\", \"supported\": true}, {\"number\": 3, \"reason\": \"The measurement shows the v2 series starting at 0.0 at 19:20:56 and ending at 23.53 at 19:35:56. The values increase monotonically from the first point to the last, supporting the claim that the percentage rose from 0.0 to 23.53.\", \"supported\": true}]}"
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.050612403,
+    "prompt_tokens": 1124,
+    "prompt_time": 0.082340123,
+    "completion_tokens": 227,
+    "completion_time": 0.450063046,
+    "total_tokens": 1351,
+    "total_time": 0.532403169
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_a1293f40b5",
+   "x_groq": {
+    "id": "req_01mazxs96ve28sq2gxcjpx57ax",
+    "seed": 674749208
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.93
+ }
+}

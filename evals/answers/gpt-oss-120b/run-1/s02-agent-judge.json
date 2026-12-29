@@ -1,0 +1,38 @@
+{
+ "0dc3e1aa1c9abfdc826c8eedeb3eb02f3c7f3f44110bbb93d6241b7200e37fac": {
+  "reply": {
+   "id": "chatcmpl-43228fc8-0276-4d9c-a44b-dba745fff8d4",
+   "object": "chat.completion",
+   "created": 1798514991,
+   "model": "qwen/qwen3.8-27b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"claims\": [{\"number\": 1, \"reason\": \"The measurement ev_1 shows v2 had 262 requests and 21.2% server errors, and v1 had 2362 requests and 0.0% server errors in the 'now' period (last 3 minutes). The claim accurately reflects these values.\", \"supported\": true}, {\"number\": 2, \"reason\": \"The measurement ev_2 shows 56 matching ERROR lines for booking v2. The 'groups' section indicates there is one group with a count of 56, and the 'example' line contains the text 'AttributeError: 'Reservation' object has no attribute 'checkin''. The prompt states that in search_logs, one group holds lines with the same text (only numbers/IDs differ), so the example represents all 56 lines. Thus, the claim that all 56 lines show this specific error is supported.\", \"supported\": true}]}"
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.059916504,
+    "prompt_tokens": 723,
+    "prompt_time": 0.076642075,
+    "completion_tokens": 206,
+    "completion_time": 0.840966017,
+    "total_tokens": 929,
+    "total_time": 0.917608092
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_3f7cb2e2dd",
+   "x_groq": {
+    "id": "req_01mazxhq79e2ksn5kb32a3k5em",
+    "seed": 1302349105
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.15
+ }
+}
