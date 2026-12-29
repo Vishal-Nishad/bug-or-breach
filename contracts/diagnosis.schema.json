@@ -7,7 +7,7 @@
     },
     "component": {
       "type": "string",
-      "enum": ["booking-v1", "booking-v2", "nginx", "postgres", "redis", "rabbitmq", "none"],
+      "enum": ["booking-v1", "booking-v2", "nginx", "postgres", "redis", "rabbitmq", "kafka", "none"],
       "description": "The part that must be fixed, not the part where users notice the problem"
     },
     "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
