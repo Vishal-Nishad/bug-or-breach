@@ -3,6 +3,9 @@ from psycopg import AsyncConnection
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from app import outbox
+from app.diagnosis import SCHEMA
+
 TABLES = """
 CREATE TABLE IF NOT EXISTS investigations (
     id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),  -- also the thread_id of LangGraph
@@ -26,7 +29,12 @@ CREATE TABLE IF NOT EXISTS steps (
 CREATE INDEX IF NOT EXISTS steps_investigation ON steps (investigation_id, id);
 -- The address of its trace, so that every process adds to the same one. NULL: not traced
 ALTER TABLE investigations ADD COLUMN IF NOT EXISTS trace_parent text;
+-- When the event about its diagnosis was saved. NULL: not yet
+ALTER TABLE investigations ADD COLUMN IF NOT EXISTS diagnosed_at timestamptz;
 """
+
+
+CAUSES = SCHEMA["properties"]["root_cause"]["enum"]
 
 
 async def connect(url: str) -> AsyncConnection:
@@ -40,11 +48,14 @@ class Store:
         self._db = db
 
     async def setup(self) -> None:
-        await self._db.execute(TABLES, prepare=False)  # several commands cannot be prepared as one
+        await self._db.execute(TABLES + outbox.TABLE, prepare=False)  # several commands cannot be prepared as one
 
     async def add(self, alert: str, model: str) -> str:
-        return str((await self._one("INSERT INTO investigations (alert, model) VALUES (%s, %s) RETURNING id",
-                                    alert, model))["id"])
+        async with self._db.transaction():
+            id = str((await self._one("INSERT INTO investigations (alert, model) VALUES (%s, %s) RETURNING id",
+                                      alert, model))["id"])
+            await outbox.add_event(self._db, "opened", id)
+        return id
 
     async def get(self, id: str) -> dict:
         return await self._one("SELECT * FROM investigations WHERE id = %s", id)
@@ -75,13 +86,28 @@ class Store:
                                   next_look_at = now() + make_interval(secs => %s) WHERE id = %s""",
                                (problem, seconds, id))
 
+    async def diagnosed(self, id: str, diagnosis: dict, proposal: dict | None) -> None:
+        """Tell the final diagnosis once, however often this is called."""
+        async with self._db.transaction():
+            if await self._one("""UPDATE investigations SET diagnosed_at = now() WHERE id = %s AND diagnosed_at IS NULL
+                                  RETURNING id""", id):
+                await outbox.add_event(self._db, "diagnosed", id,
+                                       **{k: diagnosis[k] for k in ("root_cause", "component", "confidence", "action")},
+                                       **({"proposal_id": proposal["proposal_id"]} if proposal else {}))
+
     async def finish(self, id: str, report: dict) -> None:
-        await self._db.execute("""UPDATE investigations SET status = 'finished', report = %s, problem = NULL,
-                                  finished_at = now() WHERE id = %s""", (Jsonb(report), id))
+        # Without a proposal, the outcome of a report is the cause. The event about the diagnosis has that already
+        outcome = "no_proposal" if report["outcome"] in CAUSES else report["outcome"]
+        async with self._db.transaction():
+            await self._db.execute("""UPDATE investigations SET status = 'finished', report = %s, problem = NULL,
+                                      finished_at = now() WHERE id = %s""", (Jsonb(report), id))
+            await outbox.add_event(self._db, "closed", id, outcome=outcome)
 
     async def fail(self, id: str, problem: str) -> None:
-        await self._db.execute("""UPDATE investigations SET status = 'failed', problem = %s, finished_at = now()
-                                  WHERE id = %s""", (problem, id))
+        async with self._db.transaction():
+            await self._db.execute("""UPDATE investigations SET status = 'failed', problem = %s, finished_at = now()
+                                      WHERE id = %s""", (problem, id))
+            await outbox.add_event(self._db, "closed", id, outcome="agent_failed")
 
     async def add_step(self, id: str, what: str) -> None:
         await self._db.execute("INSERT INTO steps (investigation_id, what) VALUES (%s, %s)", (id, what))
