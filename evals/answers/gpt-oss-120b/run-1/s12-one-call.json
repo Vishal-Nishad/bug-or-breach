@@ -1,0 +1,42 @@
+{
+ "c80cf6b04a908791221759f608fb5960bec576ea272005d8c41d5bdf31019ba7": {
+  "reply": {
+   "id": "chatcmpl-2fd957ee-67e6-4a1a-8fc4-b60d61dd3f87",
+   "object": "chat.completion",
+   "created": 1798491993,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"bad_release\",\n  \"component\": \"booking-v2\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_1\",\n      \"claim\": \"v2 server_error_percent now 25.4% (up from 13.7%) while v1 remains 0%\"\n    },\n    {\n      \"id\": \"ev_4\",\n      \"claim\": \"v2 server_error_percent spikes from 0% to 12.84%, 30.1%, 28.85%, 18.27% in the last minutes\"\n    },\n    {\n      \"id\": \"ev_7\",\n      \"claim\": \"69 ERROR log lines from booking v2 in the last 3 minutes\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_5\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    },\n    {\n      \"cause\": \"attack\",\n      \"evidence_id\": \"ev_8\"\n    },\n    {\n      \"cause\": \"network\",\n      \"evidence_id\": \"ev_8\"\n    }\n  ],\n  \"action\": \"reduce_canary\"\n}",
+      "reasoning": "We need output JSON. Identify root cause: v2 has high server_error_percent rising, errors in logs. Likely bad_release. Dependency checks show all ok. So root cause bad_release, component booking-v2, confidence high, evidence ev_1 (server_error_percent), ev_4, ev_7. Action rollback or reduce_canary. Probably reduce_canary. Provide ruled_out: dependency, traffic, attack, network. Provide evidence list."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.294309065,
+    "prompt_tokens": 3453,
+    "prompt_time": 0.333204496,
+    "completion_tokens": 378,
+    "completion_time": 0.497258464,
+    "total_tokens": 3831,
+    "total_time": 0.83046296,
+    "completion_tokens_details": {
+     "reasoning_tokens": 93
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_4c37d8f78b",
+   "x_groq": {
+    "id": "req_01maz7kwqpewwah3943mv58cff",
+    "seed": 1163020585
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.37
+ }
+}

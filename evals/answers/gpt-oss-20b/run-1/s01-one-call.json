@@ -1,0 +1,42 @@
+{
+ "76b2659c4220f781e7f5f69c6eb8cc7b95015d1fa48943b5ec9f8d909986ccda": {
+  "reply": {
+   "id": "chatcmpl-d5a52652-7eb0-44c5-bcf1-ad94a7447de4",
+   "object": "chat.completion",
+   "created": 1798493238,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"bad_release\",\"component\":\"booking-v2\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_1\",\"claim\":\"v2 median_ms 946 and p95_ms 2329 in the last 3 minutes\"},{\"id\":\"ev_3\",\"claim\":\"v2 p95_ms spiked to 2308 ms at 21:07:23\"}],\"ruled_out\":[],\"action\":\"reduce_canary\"}",
+      "reasoning": "We see v2 p95 ms spiked to 2308 ms. v1 normal. So bad_release. evidence ev_1 shows v2 median 946, p95 2329. ev_3 shows v2 p95 spikes. So root_cause bad_release. component booking-v2. confidence high. evidence list ev_1, ev_3. ruled_out none. action reduce_canary or rollback. choose reduce_canary."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.283407022,
+    "prompt_tokens": 3433,
+    "prompt_time": 0.188980796,
+    "completion_tokens": 194,
+    "completion_time": 0.199357839,
+    "total_tokens": 3627,
+    "total_time": 0.388338635,
+    "completion_tokens_details": {
+     "reasoning_tokens": 92
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_8d13edce1d",
+   "x_groq": {
+    "id": "req_01maz8swwjexxth0x7pedyh65e",
+    "seed": 825547414
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.91
+ }
+}

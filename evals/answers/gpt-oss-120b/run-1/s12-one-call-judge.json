@@ -1,0 +1,38 @@
+{
+ "f9bcd5a2dca9619a8e466d34f63de526cabbb7c802ac28f36d162ed6bd5e133f": {
+  "reply": {
+   "id": "chatcmpl-ea3dd522-f76b-456f-9593-b7ac94d35618",
+   "object": "chat.completion",
+   "created": 1798515502,
+   "model": "qwen/qwen3.8-27b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"claims\": [{\"number\": 1, \"reason\": \"The measurement shows v2 server_error_percent is 25.4% now and 13.7% before, and v1 is 0.0% now and before. The claim accurately reflects these values and the direction of change for v2.\", \"supported\": true}, {\"number\": 2, \"reason\": \"The measurement shows v2 server_error_percent was 0.0% for the first 9 data points and then rose to 12.84%, 30.1%, 28.85%, and 18.27% in the final 4 data points. The claim correctly identifies the spike and the specific values.\", \"supported\": true}, {\"number\": 3, \"reason\": \"The measurement result explicitly states 'matching_lines': 69, 'level': 'ERROR', 'component': 'booking', 'version': 'v2', and 'minutes': 3. The claim accurately reflects this data.\", \"supported\": true}]}"
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.054821548,
+    "prompt_tokens": 1163,
+    "prompt_time": 0.079921342,
+    "completion_tokens": 222,
+    "completion_time": 0.455640063,
+    "total_tokens": 1385,
+    "total_time": 0.535561405
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_a1293f40b5",
+   "x_groq": {
+    "id": "req_01mazy1at1e5q8qbv7a0axyypj",
+    "seed": 1021265042
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.81
+ }
+}
