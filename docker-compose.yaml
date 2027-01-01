@@ -22,6 +22,11 @@ x-booking: &booking
 # It needs no RabbitMQ and no Kafka: messages go into the outbox table, and outbox-relay sends them
 x-booking-env: &booking-env
   DATABASE_URL: &booking-db postgresql+psycopg2://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-booking_dev_only_change_me}@postgres:5432/${POSTGRES_DB:-reservations}
+  # The first login that may add rooms and other staff
+  STAFF_EMAIL: &staff-email ${STAFF_EMAIL:-staff@example.com}
+  STAFF_PASSWORD: &staff-password ${STAFF_PASSWORD:-staff_dev_only_change_me}
+  # The events about logins have only hashes of emails and addresses, made with this key. Both versions need the same one
+  LOGIN_HASH_KEY: ${LOGIN_HASH_KEY:-login_hash_dev_only_change_me}
 
 x-booking-needs: &booking-needs
   postgres:
@@ -66,7 +71,7 @@ services:
 
   # Prometheus: metrics collection
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.15.1
     ports:
       - "9091:9090"
     volumes:
@@ -164,6 +169,7 @@ services:
       PROMETHEUS_URL: http://prometheus:9090
       LOKI_URL: http://loki:3100
       CONTROLLER_URL: http://controller:8000
+      EVENTS_URL: http://event-service:8000  # who logged in. It gives only hashes, and can only be read
       RUNBOOKS_URL: postgresql://runbooks_reader:${RUNBOOKS_READER_PASSWORD:-runbooks_reader_dev_password}@runbooks-db:5432/runbooks
       TEST_DATABASE_URL: postgresql://runbooks_test:runbooks_test@runbooks-db:5432/runbooks_test
     depends_on:
@@ -172,6 +178,8 @@ services:
       loki:
         condition: service_started
       alloy:
+        condition: service_started
+      network-analyzer:
         condition: service_started
       runbooks-index:
         condition: service_completed_successfully
@@ -371,7 +379,7 @@ services:
     image: prometheuscommunity/postgres-exporter:v0.21.1
     # The size of a locked table cannot be read. This part would wait for the lock, and then we would see nothing at all
     # about Postgres exactly when a lock is the problem.
-    command: ["--no-collector.stat_user_tables"]
+    command: ["--no-collector.stat_user_tables", "--collector.stat_statements"]
     environment:
       DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB:-reservations}?sslmode=disable&connect_timeout=2
       # This login can read statistics, but no guests or bookings. See infra/postgres/init/02-monitoring.sh
@@ -386,7 +394,7 @@ services:
 
   # Grafana: metrics dashboards
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:13.3.0
     ports:
       - "3001:3000"
     volumes:
@@ -405,6 +413,10 @@ services:
   # PostgreSQL: application database
   postgres:
     image: postgres:16-alpine
+    # Never write the failed statements into the log. They have the values too: emails, and hashes of passwords. The agent
+    # reads this log, and what it reads goes to the LLM
+    # And count how long each kind of command takes, see infra/postgres/init/06-statements.sh
+    command: ["postgres", "-c", "log_min_error_statement=panic", "-c", "shared_preload_libraries=pg_stat_statements"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-booking_dev_only_change_me}
@@ -433,7 +445,7 @@ services:
 
   # pgAdmin: database administration UI
   pgadmin:
-    image: dpage/pgadmin4:latest
+    image: dpage/pgadmin4:9.18
     ports:
       - "5051:80"
     environment:
@@ -619,6 +631,74 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
+  # Event service: reads all events from Kafka, saves each one once, and shows the timeline of an incident
+  event-service:
+    build: &event-service-build
+      context: ./event-service
+      additional_contexts:
+        contracts: ./contracts
+    ports:
+      - "127.0.0.1:8099:8000"
+    environment:
+      DATABASE_URL: postgresql://events:${EVENTS_DB_PASSWORD:-events_dev_password}@postgres:5432/events
+      KAFKA_BROKERS: kafka:9092
+    # It waits for both by itself when they go away later
+    depends_on: &event-service-needs
+      postgres:
+        condition: service_healthy
+      kafka-topics:
+        condition: service_completed_successfully
+    networks:
+      - event-data
+      - events
+      - evidence  # for Prometheus
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # The agent and the approval service cannot reach Kafka. They save their events in their own database, and these two send
+  # them. Each one has only the login of its service
+  agent-relay: &relay
+    build: *event-service-build
+    command: ["relay"]
+    environment:
+      DATABASE_URL: postgresql://agent:${AGENT_DB_PASSWORD:-agent_dev_password}@postgres:5432/agent
+      KAFKA_BROKERS: kafka:9092
+    depends_on: *event-service-needs
+    networks:
+      - agent-data
+      - events
+      - evidence
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  approval-relay:
+    <<: *relay
+    environment:
+      DATABASE_URL: postgresql://approvals:${APPROVALS_DB_PASSWORD:-approvals_dev_password}@postgres:5432/approvals
+      KAFKA_BROKERS: kafka:9092
+    networks:
+      - approval-data
+      - events
+      - evidence
+
+  # The tests of the event service, with a real Postgres:  docker compose run --rm --build event-service-tests
+  event-service-tests:
+    profiles: [test]
+    build:
+      <<: *event-service-build
+      target: test
+    environment:
+      TEST_DATABASE_URL: postgresql://events:${EVENTS_DB_PASSWORD:-events_dev_password}@postgres:5432/events_test
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - event-data
+
   kafka-exporter:
     image: danielqsj/kafka-exporter:v1.12.0
     command: ["--kafka.server=kafka:9092"]
@@ -645,8 +725,8 @@ services:
       - app-network
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 10s
-      timeout: 5s
+      interval: 30s
+      timeout: 30s  # this starts a whole second Erlang program. With 5 seconds, a busy or small computer never got an answer
       retries: 10
     restart: unless-stopped
 
@@ -660,10 +740,14 @@ services:
       - /locust/locustfile.py
       - --master
       - --host=http://nginx:8080
+    environment: &load-login
+      STAFF_EMAIL: *staff-email
+      STAFF_PASSWORD: *staff-password
     ports:
       - "8090:8089"
-    volumes:
+    volumes: &load-files
       - ./workloads/booking/locust:/locust:ro
+      - ./infra/nginx/certs/booking.crt:/certs/booking.crt:ro  # what the visitor trusts. Never the key
     depends_on:
       - nginx
     networks:
@@ -680,8 +764,8 @@ services:
       - /locust/locustfile.py
       - --worker
       - --master-host=locust
-    volumes:
-      - ./workloads/booking/locust:/locust:ro
+    environment: *load-login
+    volumes: *load-files
     depends_on:
       - locust
       - nginx
@@ -709,11 +793,125 @@ services:
       app-v2:
         condition: service_healthy
     networks:
-      - app-network
-      - control
+      app-network:
+        aliases: [booking.test]  # the name in the certificate, for the visitor in the load script
+      control:
     restart: unless-stopped
 
+  # Captures: each one listens in the network of one container, and gives the packets to the network analyzer through a pipe.
+  # So no packet is ever saved. NET_RAW is the right to read packets, and they have no other one
+  capture-nginx: &capture
+    build: ./network-analyzer/capture
+    network_mode: service:nginx
+    environment:
+      SERVICE: nginx
+      PEERS: app app-v2
+      FILTER: not port 8081  # the controller asks there which split is active
+    volumes:
+      - packets:/packets
+    # A new Nginx has a new network, and then the capture must start again
+    depends_on:
+      nginx: { condition: service_started, restart: true }
+    mem_limit: 64m
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_RAW]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # In the two versions, only what they ask others. What Nginx asks them is seen at Nginx
+  capture-v1:
+    <<: *capture
+    network_mode: service:app
+    environment:
+      SERVICE: app
+      PEERS: postgres redis
+      FILTER: not port 8000
+    depends_on:
+      app: { condition: service_started, restart: true }
+
+  capture-v2:
+    <<: *capture
+    network_mode: service:app-v2
+    environment:
+      SERVICE: app-v2
+      PEERS: postgres redis
+      FILTER: not port 8000
+    depends_on:
+      app-v2: { condition: service_started, restart: true }
+
+  # Network analyzer: turns the packets into numbers for Prometheus. It has no rights, and reaches only the monitoring
+  network-analyzer:
+    build: ./network-analyzer
+    environment:
+      POINTS: nginx app app-v2
+    volumes:
+      - packets:/packets:ro
+    depends_on: [capture-nginx, capture-v1, capture-v2]
+    networks:
+      - evidence
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # Compares it with tshark, on connections that lose packets:  docker compose run --rm --build network-analyzer-check
+  # NET_ADMIN is only for the network of this container
+  network-analyzer-check:
+    profiles: [test]
+    build:
+      context: ./network-analyzer
+      target: check
+    network_mode: none
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, NET_RAW, NET_BIND_SERVICE, SETUID, SETGID, DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+
+  # The faults in the network, only for chaos/break.py. Each one works in the network of one container, and NET_ADMIN is the
+  # right to change exactly that network
+  way-v1: &way
+    profiles: [chaos]
+    build: ./chaos/network
+    network_mode: service:app
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, NET_RAW]
+    security_opt: ["no-new-privileges:true"]
+  way-v2:
+    <<: *way
+    network_mode: service:app-v2
+  way-redis:
+    <<: *way
+    network_mode: service:redis
+    command: ["late", "6379", "300"]
+    healthcheck: &way-is-bad
+      test: ["CMD-SHELL", "iptables -t nat -S PREROUTING | grep -q REDIRECT"]
+      interval: 1s
+      retries: 10
+  way-postgres:
+    <<: *way
+    network_mode: service:postgres
+    command: ["break", "5432"]
+    healthcheck: *way-is-bad
+
+  # An address outside, for chaos/break.py: it takes everything and throws it away. No service of ours knows it
+  files:
+    profiles: [chaos]
+    image: nginx:1.28-alpine
+    volumes:
+      - ./chaos/attacks/files.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/nginx/certs:/etc/nginx/certs:ro
+    networks:
+      app-network:
+        aliases: [files.example]
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "443"]
+      interval: 1s
+      retries: 10
+
 volumes:
+  packets:
   redis_data:
   prometheus_data:
   loki_data:

@@ -51,6 +51,28 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
 
+  event-service:
+    name: Tests of event-service
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: cp .env.example .env
+      - run: docker compose run --rm --build event-service-tests # format, vet and tests, with a real Postgres
+
+  network-analyzer:
+    name: Tests of network-analyzer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: cp .env.example .env
+      - run: docker compose build network-analyzer-check
+      - run: docker compose run --rm network-analyzer-check python -m pytest -q
+      - run: docker compose run --rm network-analyzer-check # loses packets on purpose, and compares every one with tshark
+
   web:
     name: Tests of web
     runs-on: ubuntu-24.04
@@ -70,10 +92,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.12" }
       - run: pip install pytest==8.4.2
-      - run: python -m pytest -q chaos/tests evals/tests
+      - run: python -m pytest -q chaos/tests evals/tests demo/tests
       # The recorded incidents with the saved answers must still give the published results. If a change to a prompt, a tool
       # or the evidence check changes a question to the LLM, its answer is missing here, and the job fails
       - run: python evals/run.py --check
+      # Every possible answer for each incident: the evidence check must stop the wrong ones and accept the right ones
+      - run: python evals/check_evidence.py
 
   system:
     name: The whole system, from a booking to a rollback
@@ -88,10 +112,12 @@ jobs:
       - run: cp .env.example .env
       - run: ./scripts/generate-dev-certs.ps1
         shell: pwsh
-      # Everything except the agent, because it needs the key of an LLM, and the tools only for people
+      # Everything except the agent, because it needs the key of an LLM, and the tools only for people. The smoke test uses
+      # the image of the agent only to save an incident
       - run: >-
           docker compose up -d --build nginx outbox-relay celery_worker mailhog mcp-server web
-          kafka-topics kafka-exporter postgres-exporter redis-exporter
+          kafka-exporter postgres-exporter redis-exporter event-service agent-relay approval-relay
+      - run: docker compose build agent
       - run: python scripts/smoke_test.py
       - if: failure()
         run: docker compose ps --all; docker compose logs --tail 50
