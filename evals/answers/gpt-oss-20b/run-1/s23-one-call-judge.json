@@ -1,0 +1,38 @@
+{
+ "0ac213bb061799abaeda277d31d7082a59e7578520aa5e720c730aed839d8a16": {
+  "reply": {
+   "id": "chatcmpl-332c0430-7267-4152-916c-9a380ae57e18",
+   "object": "chat.completion",
+   "created": 1798774353,
+   "model": "qwen/qwen3.8-27b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"claims\": [{\"number\": 1, \"reason\": \"The measurement explicitly lists kafka with a reachable_percent of 0.0.\", \"supported\": true}, {\"number\": 2, \"reason\": \"The measurement shows answers_now for kafka is false.\", \"supported\": true}, {\"number\": 3, \"reason\": \"The log example in the measurement contains the exact text \\\"cannot read from Kafka\\\".\", \"supported\": true}]}"
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.463241109,
+    "prompt_tokens": 1015,
+    "prompt_time": 0.072715167,
+    "completion_tokens": 93,
+    "completion_time": 0.18425327,
+    "total_tokens": 1108,
+    "total_time": 0.256968437
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_21e59ac2de",
+   "x_groq": {
+    "id": "req_01mb7mwtq3e7nvy8xn10wzpqqe",
+    "seed": 892621448
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.9
+ }
+}

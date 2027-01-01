@@ -1,0 +1,45 @@
+{
+ "54f2702f9bfb757a417b767276019864c023eccd8e3f17f7d46e439650ade0da": {
+  "reply": {
+   "id": "chatcmpl-c4b432ec-bbc9-4f1e-b454-ef8bd0b342a1",
+   "object": "chat.completion",
+   "created": 1798739082,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"event_pipeline\",\n  \"component\": \"kafka\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_9\",\n      \"claim\": \"Kafka does not answer, so its own numbers are missing\"\n    },\n    {\n      \"id\": \"ev_5\",\n      \"claim\": \"kafka reachable_percent is 0.0 (unreachable)\"\n    },\n    {\n      \"id\": \"ev_9\",\n      \"claim\": \"bookings.events waiting_in_outbox 360, oldest_waits_seconds 233\"\n    },\n    {\n      \"id\": \"ev_9\",\n      \"claim\": \"security.logins waiting_in_outbox 202, oldest_waits_seconds 231\"\n    },\n    {\n      \"id\": \"ev_15\",\n      \"claim\": \"event-service WARN cannot read from Kafka: lookup kafka on 127.0.0.11:53: no such host\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"network\",\n      \"evidence_id\": \"ev_7\"\n    },\n    {\n      \"cause\": \"attack\",\n      \"evidence_id\": \"ev_8\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    },\n    {\n      \"cause\": \"no_fault\",\n      \"evidence_id\": \"ev_4\"\n    }\n  ],\n  \"action\": \"fix_dependency\"\n}",
+      "reasoning": "We need output JSON. Determine root cause: Kafka unreachable, event pipeline waiting. So event_pipeline. Component: kafka? Actually event_pipeline issue is Kafka down causing outbox-relay cannot send, events waiting. Component to fix is kafka (dependency). root_cause event_pipeline. Action fix_dependency. Confidence high. Evidence list. Also rule out others: bad_release? v2 metrics fine. dependency other than kafka? kafka unreachable evidence ev_5 shows reachable false. So dependency also but root cause event_pipeline. ruled_out: bad_release, network, attack, traffic, no_fault. Provide evidence ids."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.162836975,
+    "prompt_tokens": 5350,
+    "prompt_time": 0.112121714,
+    "completion_tokens": 474,
+    "completion_time": 0.627512775,
+    "total_tokens": 5824,
+    "total_time": 0.739634489,
+    "prompt_tokens_details": {
+     "cached_tokens": 512
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 123
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_9ac03328a7",
+   "x_groq": {
+    "id": "req_01mb6k8e81e8yv23szz0wkkbkw",
+    "seed": 2071513621
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.63
+ }
+}

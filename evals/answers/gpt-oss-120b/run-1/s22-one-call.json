@@ -1,0 +1,45 @@
+{
+ "c55f46481f798c6bb8c48b0773e7702cc96db0e97a6088cae855a6b2c5a64df2": {
+  "reply": {
+   "id": "chatcmpl-dbe7ccf7-b458-4929-8a15-a08fed28b4e8",
+   "object": "chat.completion",
+   "created": 1798739042,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"bad_release\",\n  \"component\": \"booking-v2\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_1\",\n      \"claim\": \"v2 client_error_percent is 7.3% now versus 1.2% before, while v1 remains low (0.3%)\"\n    },\n    {\n      \"id\": \"ev_8\",\n      \"claim\": \"v2 login failures are 20 out of 20 tries, whereas v1 has only 6 failures out of 170 tries\"\n    },\n    {\n      \"id\": \"ev_6\",\n      \"claim\": \"v2 was (re)started 4 minutes ago, matching the timing of the degradation\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_5\"\n    },\n    {\n      \"cause\": \"network\",\n      \"evidence_id\": \"ev_7\"\n    },\n    {\n      \"cause\": \"event_pipeline\",\n      \"evidence_id\": \"ev_9\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    },\n    {\n      \"cause\": \"attack\",\n      \"evidence_id\": \"ev_8\"\n    }\n  ],\n  \"action\": \"reduce_canary\"\n}",
+      "reasoning": "We need output JSON. Determine cause: v2 has high client_error 7.3% vs v1 0.3%; p95 lower. Likely bad_release. Also login failures high in v2 (20 fails out of 20 tries). So bad_release. Component: booking-v2. Confidence high. Evidence: ev_1 (client_error percent), ev_8 (login failures v2), maybe ev_6 (v2 started). Ruled_out: dependency (ev_5 shows healthy), network (ev_7 shows answer_ms reasonable), event_pipeline (ev_9 shows no waiting), traffic (ev_2 normal), attack (login failures are per version, not attack). Provide action rollback or reduce_canary. Probably reduce_canary."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.05495491,
+    "prompt_tokens": 5757,
+    "prompt_time": 0.125541944,
+    "completion_tokens": 465,
+    "completion_time": 0.598070861,
+    "total_tokens": 6222,
+    "total_time": 0.723612805,
+    "prompt_tokens_details": {
+     "cached_tokens": 512
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 157
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_ba02ea2b16",
+   "x_groq": {
+    "id": "req_01mb6k77t7e2msxhj4kgjkmtn6",
+    "seed": 1681438713
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 2.1
+ }
+}

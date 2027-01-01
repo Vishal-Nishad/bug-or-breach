@@ -1,0 +1,42 @@
+{
+ "f85476989770313977af4f581850d4943487cde290605d076c7a965ebbd0ac93": {
+  "reply": {
+   "id": "chatcmpl-143d28fb-7e3c-4735-b12d-2d68dc5f5120",
+   "object": "chat.completion",
+   "created": 1798738690,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"bad_release\",\n  \"component\": \"booking-v2\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_1\",\n      \"claim\": \"v2 median response time increased from 16 ms to 47 ms and p95 from 499 ms to 717 ms in the last 3 minutes, while v1 remains fast\"\n    },\n    {\n      \"id\": \"ev_3\",\n      \"claim\": \"v2 p95_ms rose sharply after 04:40, reaching 655 ms at 04:44, whereas v1 p95_ms also rose but stays higher overall and v2’s degradation aligns with its recent start\"\n    },\n    {\n      \"id\": \"ev_6\",\n      \"claim\": \"v2 was started 17 minutes ago (04:27:15), matching the timing of the latency degradation\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_5\"\n    },\n    {\n      \"cause\": \"network\",\n      \"evidence_id\": \"ev_7\"\n    },\n    {\n      \"cause\": \"event_pipeline\",\n      \"evidence_id\": \"ev_9\"\n    },\n    {\n      \"cause\": \"attack\",\n      \"evidence_id\": \"ev_8\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    }\n  ],\n  \"action\": \"reduce_canary\"\n}",
+      "reasoning": "We need output JSON. Determine cause: v2 latency increased p95, median higher, requests per sec increased for v2 recently. Network shows high p95 for nginx->v1 answer_ms 895, but v2 answer_ms 853, both high. But v2 open_ms fine. Likely bad_release causing slowdown in v2. No errors, dependencies fine. So root_cause bad_release, component booking-v2, confidence high, evidence ev_1 (latency), ev_3 (p95 rise), ev_6 (v2 started). Action rollback or reduce_canary. Probably reduce_canary. Provide ruled_out maybe dependency, network, event_pipeline, attack, traffic. Provide evidence ids."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.055344368,
+    "prompt_tokens": 5898,
+    "prompt_time": 0.154400159,
+    "completion_tokens": 492,
+    "completion_time": 0.721842185,
+    "total_tokens": 6390,
+    "total_time": 0.876242344,
+    "completion_tokens_details": {
+     "reasoning_tokens": 147
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_ebe84a590d",
+   "x_groq": {
+    "id": "req_01mb6jwfexeqptbacnrx6p089b",
+    "seed": 1242996170
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.34
+ }
+}

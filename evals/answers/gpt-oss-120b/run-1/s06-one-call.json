@@ -1,42 +1,42 @@
 {
- "846bcdf9c4bed2dcc244cce1c80bced3bcc81da43a7e811aa4ad976fca509160": {
+ "09c4e9bd4bda15652a54ddbca37c9a4d6c13080dcd24f5356d35ef11d3379ea7": {
   "reply": {
-   "id": "chatcmpl-c583e68e-1ef9-49b2-a2a4-8e36e0dd6d50",
+   "id": "chatcmpl-282f6831-cba7-43a8-b979-8b689154db77",
    "object": "chat.completion",
-   "created": 1798489911,
+   "created": 1798738242,
    "model": "openai/gpt-oss-120b",
    "choices": [
     {
      "index": 0,
      "message": {
       "role": "assistant",
-      "content": "{\n  \"root_cause\": \"dependency\",\n  \"component\": \"rabbitmq\",\n  \"confidence\": \"medium\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_5\",\n      \"claim\": \"rabbitmq reachable_now false\"\n    },\n    {\n      \"id\": \"ev_11\",\n      \"claim\": \"No logs at all arrived from rabbitmq in this period\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    },\n    {\n      \"cause\": \"no_fault\",\n      \"evidence_id\": \"ev_1\"\n    }\n  ],\n  \"action\": \"fix_dependency\"\n}",
-      "reasoning": "We need output JSON. Determine root cause. v2 metrics fine, v1 fine. RabbitMQ unreachable. But booking works without it. Users report problems? No errors, logs none. Likely dependency RabbitMQ down causing downstream but booking still works? Users say booking problems maybe delays. But metrics show normal latency. Probably dependency issue RabbitMQ affecting event pipeline but booking still works. Root cause dependency. Component? rabbitmq. Action fix_dependency. Confidence medium. Evidence: ev_5 claim rabbitmq reachable_now false. Also ev_11 shows no logs. Ruled_out: bad_release (v2 fine), traffic (requests normal), no_fault (users report problems). Provide."
+      "content": "{\n  \"root_cause\": \"event_pipeline\",\n  \"component\": \"outbox-relay\",\n  \"confidence\": \"medium\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_1\",\n      \"claim\": \"v1 median_ms increased from 25 to 36 and p95_ms increased from 146 to 398 in the last 3 minutes\"\n    },\n    {\n      \"id\": \"ev_5\",\n      \"claim\": \"rabbitmq reachable_now is false (0% reachable) in the last 3 minutes\"\n    },\n    {\n      \"id\": \"ev_9\",\n      \"claim\": \"emails waiting_in_outbox = 373 with oldest_waits_seconds = 224, indicating long email delivery delay\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"network\",\n      \"evidence_id\": \"ev_7\"\n    },\n    {\n      \"cause\": \"attack\",\n      \"evidence_id\": \"ev_8\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    }\n  ],\n  \"action\": \"fix_dependency\"\n}",
+      "reasoning": "We need output JSON. Determine root cause. Metrics: v2 p95 lower now, earlier high but improved. No errors. RabbitMQ unreachable now (ev5). But event pipeline shows emails waiting long (oldest 224s) and outbox waiting small. RabbitMQ down may affect emails but booking works. Users report booking problems maybe latency: p95 for v1 increased to 398ms from 146 earlier. v1 median 36 up from 25. So slowdown likely due to network between nginx and booking-v1? Nginx answer_ms median 38, p95 291, increased? Compare earlier? Not given. But network latency maybe increased. No server errors. Dependencies fine except rabbitmq down but not affect booking core. So root cause likely traffic? Requests per sec stable. Not traffic. Bad_release? v2 fine. Dependency? RabbitMQ down but not core. Event pipeline delay emails but booking still works. Users say booking problems maybe delayed events? Could be event_pipeline causing issues like bookings events waiting? But events waiting small (2). Emails waiting long could cause user not get confirmation, perceived problem. So root cause event_pipeline. Component: outbox-relay (since RabbitMQ down, emails waiting). Action fix_dependency. Confidence medium.\n\nRuled_out: bad_release (v2 metrics fine), network (no packet loss, answer_ms reasonable), attack (no login spikes), traffic (requests normal), no_fault (there is issue), dependency other than rabbitmq? RabbitMQ down is dependency.\n\nProvide evidence ids: ev_1 (v1 latency increase), ev_5 (rabbitmq unreachable), ev_9 (emails waiting 224s). Also ev_3 shows p95 increase. Use those.\n\nReturn JSON."
      },
      "logprobs": null,
      "finish_reason": "stop"
     }
    ],
    "usage": {
-    "queue_time": 0.056267707,
-    "prompt_tokens": 3332,
-    "prompt_time": 0.083993883,
-    "completion_tokens": 324,
-    "completion_time": 0.448857383,
-    "total_tokens": 3656,
-    "total_time": 0.532851266,
+    "queue_time": 0.052998887,
+    "prompt_tokens": 5400,
+    "prompt_time": 0.162975862,
+    "completion_tokens": 637,
+    "completion_time": 1.010968654,
+    "total_tokens": 6037,
+    "total_time": 1.173944516,
     "completion_tokens_details": {
-     "reasoning_tokens": 139
+     "reasoning_tokens": 358
     }
    },
    "usage_breakdown": null,
-   "system_fingerprint": "fp_97a7cdb00c",
+   "system_fingerprint": "fp_ba02ea2b16",
    "x_groq": {
-    "id": "req_01maz5mb4gez4rvtvvfaaay6s6",
-    "seed": 1135159536
+    "id": "req_01mb6jescxefgb8q8rvj6ejf8z",
+    "seed": 1403513182
    },
    "service_tier": "on_demand"
   },
-  "seconds": 0.92
+  "seconds": 1.62
  }
 }

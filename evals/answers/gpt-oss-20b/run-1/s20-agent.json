@@ -1,0 +1,134 @@
+{
+ "b6aee88b0b25dd497b8147c86636a2abfaa9d68e3f98200870fb8f2e0e8de6df": {
+  "reply": {
+   "id": "chatcmpl-528a5a02-b1ed-4a52-8c96-f294849974e7",
+   "object": "chat.completion",
+   "created": 1798737959,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "reasoning": "Need compare_versions.",
+      "tool_calls": [
+       {
+        "id": "fc_4773c73d-7d81-4e29-a9e6-ea9ebd5546fd",
+        "type": "function",
+        "function": {
+         "name": "compare_versions",
+         "arguments": "{\"minutes\":3}"
+        }
+       }
+      ]
+     },
+     "logprobs": null,
+     "finish_reason": "tool_calls"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.276625315,
+    "prompt_tokens": 1748,
+    "prompt_time": 0.015807934,
+    "completion_tokens": 28,
+    "completion_time": 0.030701507,
+    "total_tokens": 1776,
+    "total_time": 0.046509441,
+    "prompt_tokens_details": {
+     "cached_tokens": 1536
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 5
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_816fc87d18",
+   "x_groq": {
+    "id": "req_01mb6j660eex0vjz8htmagfd9b",
+    "seed": 1674325719
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.62
+ },
+ "6de1b38c73676a683b2a9a4cfdcd8d6d5b0df494821a57ec74dac6d5b52fb11f": {
+  "reply": {
+   "id": "chatcmpl-80551ca5-91bc-4936-8a27-370b0964d275",
+   "object": "chat.completion",
+   "created": 1798737969,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "**Cause:**  \nThe alert is caused by a data‑theft scenario. One account is reading far more records than usual (the runbook “Somebody takes data” identifies this as a key sign). The booking system itself is not failing or slow – the metrics for v1 and v2 are healthy – but a single user account is pulling a large volume of data, which is a typical symptom of a stolen or compromised account that is exporting data. This explains why users report problems (they may notice missing or delayed data) while the system’s error rates remain low.",
+      "reasoning": "We see one account reads far more records. That matches runbook. So cause likely data theft. No other evidence of errors. So answer: data theft."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.275557277,
+    "prompt_tokens": 2890,
+    "prompt_time": 0.169834961,
+    "completion_tokens": 158,
+    "completion_time": 0.164173244,
+    "total_tokens": 3048,
+    "total_time": 0.334008205,
+    "completion_tokens_details": {
+     "reasoning_tokens": 33
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_aef561cf8e",
+   "x_groq": {
+    "id": "req_01mb6j6fktefh9h5hc4tcekbbd",
+    "seed": 1564918631
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.84
+ },
+ "b54540cf2bb4fa28727e8123ef367216bc70772c91faeefc9f786d1f3fd2a6b8": {
+  "reply": {
+   "id": "chatcmpl-281095f6-7a68-4951-b5cc-5fa4115b4a12",
+   "object": "chat.completion",
+   "created": 1798737989,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"attack\",\"component\":\"none\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_2\",\"claim\":\"records_read shows account_id 7 has 76445 records read in 3 minutes, far exceeding its usual 1220\"}],\"ruled_out\":[],\"action\":\"suspend_account\"}",
+      "reasoning": "We need to produce JSON with fields. Root cause: attack. Component: none? Actually attack: the server that sends data? But here it's account reading too much. So component none. Action: suspend_account. Confidence high. Evidence: from ev_2: records_read shows account_id 7 has records 76445 vs usual 1220. Also login failures? But main evidence is records. Also ev_2 shows many failed logins but not necessarily. We'll include evidence id ev_2 claim. Also maybe ev_2 shows addresses with most failed accounts but not needed. So evidence list with one item. ruled_out empty."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.317170131,
+    "prompt_tokens": 2520,
+    "prompt_time": 0.150391537,
+    "completion_tokens": 204,
+    "completion_time": 0.209208751,
+    "total_tokens": 2724,
+    "total_time": 0.359600288,
+    "completion_tokens_details": {
+     "reasoning_tokens": 130
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_feb9b278f1",
+   "x_groq": {
+    "id": "req_01mb6j730eer39qhqz7abebdpj",
+    "seed": 720834089
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.91
+ }
+}

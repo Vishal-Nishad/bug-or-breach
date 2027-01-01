@@ -1,0 +1,42 @@
+{
+ "ee805523583d88f3a30d3e3d70f2bd608b2e39802f36d6d9c1bc0ad4ccd55dd0": {
+  "reply": {
+   "id": "chatcmpl-3ca9f8c3-b17f-43a9-ade5-2fbd48a8f7d0",
+   "object": "chat.completion",
+   "created": 1798738392,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"network\",\"component\":\"nginx\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_7\",\"claim\":\"nginx to booking-v1 answer_ms median 3546 ms, p95 7487 ms\"},{\"id\":\"ev_1\",\"claim\":\"v1 p95_ms increased to 6539 ms from 5851 ms\"},{\"id\":\"ev_2\",\"claim\":\"v1 requests per second increased to 84.37 from 14.33\"},{\"id\":\"ev_3\",\"claim\":\"v1 p95_ms increased to 6539 ms from 5851 ms\"}],\"ruled_out\":[],\"action\":\"escalate\"}",
+      "reasoning": "We see v1 p95 ms skyrocketed to 6539 ms, v2 stable. Nginx to v1 answer_ms median 3546, p95 7487. So network issue between nginx and booking-v1. Root cause network. component nginx? end common is nginx. action escalate. ruled_out none."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.281003034,
+    "prompt_tokens": 5763,
+    "prompt_time": 0.321217205,
+    "completion_tokens": 216,
+    "completion_time": 0.223974187,
+    "total_tokens": 5979,
+    "total_time": 0.545191392,
+    "completion_tokens_details": {
+     "reasoning_tokens": 68
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_e11c8bbf69",
+   "x_groq": {
+    "id": "req_01mb6jkd14e3etjc7217pd5jtf",
+    "seed": 95481466
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.11
+ }
+}

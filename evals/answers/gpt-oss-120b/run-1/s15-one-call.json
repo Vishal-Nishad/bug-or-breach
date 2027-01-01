@@ -1,0 +1,45 @@
+{
+ "56279929199dd027e5974ad595aca59fbd749086147b6d01f5022f1d35a8c712": {
+  "reply": {
+   "id": "chatcmpl-5724cb84-0792-44de-b7e8-39905b293e02",
+   "object": "chat.completion",
+   "created": 1798738727,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"network\",\n  \"component\": \"nginx\",\n  \"confidence\": \"medium\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_7\",\n      \"claim\": \"answer_ms from nginx to booking-v1 and booking-v2 have high p95 (868 ms and 854 ms) and one broken_off connection\"\n    },\n    {\n      \"id\": \"ev_3\",\n      \"claim\": \"p95_ms for both v1 and v2 rose sharply to ~700 ms in the last minutes\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_5\"\n    },\n    {\n      \"cause\": \"event_pipeline\",\n      \"evidence_id\": \"ev_9\"\n    },\n    {\n      \"cause\": \"attack\",\n      \"evidence_id\": \"ev_8\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    }\n  ],\n  \"action\": \"escalate\"\n}",
+      "reasoning": "We need output JSON. Determine root cause: latency p95 increased for both v1 and v2 recently. Network answer_ms high from nginx to booking v1 median 42 p95 868, v2 median 36 p95 854, also broken_off 1. High answer times suggests network or app slowdown. No server errors. Dependencies healthy. No event pipeline delays. Likely network issue between nginx and booking services. So root_cause network. Component? The end common: nginx? Both connections from nginx to both versions have high p95 and one broken. So component nginx. Confidence medium. Evidence: ev_7 shows answer_ms high and broken_off. Also ev_3 shows p95 rising. Provide ruled_out: bad_release (v2 not only), dependency (ev5 healthy), event_pipeline (ev9 shows none waiting), attack (no login spikes), traffic (requests normal). Action: escalate."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.053190194,
+    "prompt_tokens": 5880,
+    "prompt_time": 0.133293575,
+    "completion_tokens": 454,
+    "completion_time": 0.615471979,
+    "total_tokens": 6334,
+    "total_time": 0.748765554,
+    "prompt_tokens_details": {
+     "cached_tokens": 512
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 188
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_ebe84a590d",
+   "x_groq": {
+    "id": "req_01mb6jxkqwe2asbnyz2rt4rz6q",
+    "seed": 1144687088
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.19
+ }
+}

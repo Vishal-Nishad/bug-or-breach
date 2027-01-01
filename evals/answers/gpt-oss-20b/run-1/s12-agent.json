@@ -1,0 +1,235 @@
+{
+ "74d7d40b541faa9d10d62267e6ed41b2f1ea1cd18d373dd5366d49e870402816": {
+  "reply": {
+   "id": "chatcmpl-d3466bd4-5670-478d-a69e-c50950522a07",
+   "object": "chat.completion",
+   "created": 1798492002,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "reasoning": "We need to compare versions.",
+      "tool_calls": [
+       {
+        "id": "fc_d2d823e8-5bd1-4c69-87bb-ff84d454f4c2",
+        "type": "function",
+        "function": {
+         "name": "compare_versions",
+         "arguments": "{\"minutes\":3}"
+        }
+       }
+      ]
+     },
+     "logprobs": null,
+     "finish_reason": "tool_calls"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.050826508,
+    "prompt_tokens": 1284,
+    "prompt_time": 0.022340142,
+    "completion_tokens": 30,
+    "completion_time": 0.031518111,
+    "total_tokens": 1314,
+    "total_time": 0.053858253,
+    "prompt_tokens_details": {
+     "cached_tokens": 1024
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 7
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_e99e93f2ac",
+   "x_groq": {
+    "id": "req_01maz7m60je8zvpx68a142d0qv",
+    "seed": 995818121
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.29
+ },
+ "17b641806352676fbef33e98cfa20af1378258045fd4bd7c175174bd12635fef": {
+  "reply": {
+   "id": "chatcmpl-f1ba01b5-3d94-45e5-a04a-7ba2090d76bf",
+   "object": "chat.completion",
+   "created": 1798492002,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "reasoning": "v2 has high server_error_percent 25%. v1 fine. Need logs for v2.",
+      "tool_calls": [
+       {
+        "id": "fc_2f87e05c-86b9-4288-81c4-492404380c95",
+        "type": "function",
+        "function": {
+         "name": "search_logs",
+         "arguments": "{\"component\":\"booking\",\"contains\":\"500\",\"min_level\":\"ERROR\",\"minutes\":3,\"version\":\"v2\"}"
+        }
+       }
+      ]
+     },
+     "logprobs": null,
+     "finish_reason": "tool_calls"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.049258032,
+    "prompt_tokens": 1489,
+    "prompt_time": 0.014310918,
+    "completion_tokens": 58,
+    "completion_time": 0.059182219,
+    "total_tokens": 1547,
+    "total_time": 0.073493137,
+    "prompt_tokens_details": {
+     "cached_tokens": 1280
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 21
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_e99e93f2ac",
+   "x_groq": {
+    "id": "req_01maz7m69zehfrdm34k5t60y3r",
+    "seed": 210255923
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.21
+ },
+ "44e000d81921f01f4c1114884dd0fc9b637eaaa2ed1b90e0813ec063288914b6": {
+  "reply": {
+   "id": "chatcmpl-b477294d-ea27-4fb2-bb9c-8bb2291deaea",
+   "object": "chat.completion",
+   "created": 1798522307,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "reasoning": "We see v2 has 25% server errors, logs show 500 errors due to ValueError no room. Likely Redis dependency. Need check dependencies.",
+      "tool_calls": [
+       {
+        "id": "fc_5c3c0296-2084-4ba7-aa85-4b7500a1d10b",
+        "type": "function",
+        "function": {
+         "name": "check_dependencies",
+         "arguments": "{\"minutes\":3}"
+        }
+       }
+      ]
+     },
+     "logprobs": null,
+     "finish_reason": "tool_calls"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.155347494,
+    "prompt_tokens": 2218,
+    "prompt_time": 0.122421451,
+    "completion_tokens": 52,
+    "completion_time": 0.056262449,
+    "total_tokens": 2270,
+    "total_time": 0.1786839,
+    "completion_tokens_details": {
+     "reasoning_tokens": 33
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_a8c584dda7",
+   "x_groq": {
+    "id": "req_01mb04h0eaem39cj859am79vsy",
+    "seed": 630280848
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.66
+ },
+ "f4e4fe4099bce7bca831ab6b3bce06a8ac7e415e098e9454a77159299454a3dd": {
+  "reply": {
+   "id": "chatcmpl-d69a7742-3a70-46ae-96fb-5100f3099230",
+   "object": "chat.completion",
+   "created": 1798523172,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "**Cause:**  \nThe problem is caused by a bug in the new release (v2).  \n- v2 shows a 25 % server‑error rate in the last 3 minutes, while v1 remains healthy.  \n- The booking logs for v2 contain 69 ERROR entries in the same period, all ending with  \n  `ValueError: no room in the list for the name`.  \n- Redis, Postgres, RabbitMQ and Kafka are all reachable and healthy; the error is not a dependency outage.  \n\nThus the root cause is a code issue in v2 that fails to find a room in the list, leading to 500 responses for the guest‑list endpoint. The system is otherwise functioning correctly.",
+      "reasoning": "We see v2 has 25% server errors, logs show 500 errors due to ValueError no room in list. Redis reachable. Likely bug in v2 code. So cause: v2 bug."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.256160054,
+    "prompt_tokens": 2458,
+    "prompt_time": 0.139899239,
+    "completion_tokens": 203,
+    "completion_time": 0.228100239,
+    "total_tokens": 2661,
+    "total_time": 0.367999478,
+    "completion_tokens_details": {
+     "reasoning_tokens": 44
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_3023a70d60",
+   "x_groq": {
+    "id": "req_01mb05bcypes3ach0n479f03d5",
+    "seed": 542723361
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.88
+ },
+ "4f68cf7c61c0ea09322d4145bf84acee3d7c970a47e2c8f6b645a920ffc44aa0": {
+  "reply": {
+   "id": "chatcmpl-3037c6e5-f558-4ebb-a867-5e04e62f88ac",
+   "object": "chat.completion",
+   "created": 1798524037,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"bad_release\",\"component\":\"booking-v2\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_1\",\"claim\":\"v2 now server_error_percent 25.4\"},{\"id\":\"ev_2\",\"claim\":\"69 ERROR lines in the last 3 minutes for v2\"}],\"ruled_out\":[],\"action\":\"reduce_canary\"}",
+      "reasoning": "We need output JSON. Root cause bad_release. component booking-v2. confidence high. evidence list: ev_1 claim about v2 server_error_percent 25.4. ev_2 claim about 69 ERROR lines. ruled_out empty. action reduce_canary."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.285339306,
+    "prompt_tokens": 2252,
+    "prompt_time": 0.14510519,
+    "completion_tokens": 142,
+    "completion_time": 0.149600989,
+    "total_tokens": 2394,
+    "total_time": 0.294706179,
+    "completion_tokens_details": {
+     "reasoning_tokens": 56
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_9340e7d14d",
+   "x_groq": {
+    "id": "req_01mb065sq9e0gtjwgc8wr22tvf",
+    "seed": 559302746
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.92
+ }
+}

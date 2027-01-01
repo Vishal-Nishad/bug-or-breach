@@ -1,38 +1,38 @@
 {
- "eff473ccee65674695a8cf035c5f0fd4da5c3d2d4a6326acdf94f3ebc1749a2a": {
+ "2100b3afbff50ca4d4e8794c0e4e0b799fecfcb67932b715b9c983b1ab3b9445": {
   "reply": {
-   "id": "chatcmpl-7d3bc0c0-9e1d-43e3-ab9b-4cd0853f0ff8",
+   "id": "chatcmpl-47211899-4ade-4f69-b6e9-87db5815b1ab",
    "object": "chat.completion",
-   "created": 1798515179,
+   "created": 1798806636,
    "model": "qwen/qwen3.8-27b",
    "choices": [
     {
      "index": 0,
      "message": {
       "role": "assistant",
-      "content": "{\"claims\": [{\"number\": 1, \"reason\": \"The measurement ev_1 explicitly lists v2's 'server_error_percent' as 25.4 and v1's as 0.0 in the 'now' section for the last 3 minutes.\", \"supported\": true}, {\"number\": 2, \"reason\": \"The measurement ev_2 shows a single group with a count of 69 lines. The example line contains the text 'ValueError: no room in the list for the name'. The prompt states that in search_logs, one group holds lines with the same text, so all 69 lines show this error.\", \"supported\": true}, {\"number\": 3, \"reason\": \"The measurement ev_3 shows 'reachable_percent' as 100.0 for all four dependencies. The metrics (connections, memory, messages) are low and stable, which aligns with 'normal metrics'. The note clarifies that this is a monitoring view, but the claim only asserts reachability and normal metrics based on this specific measurement, which it supports.\", \"supported\": true}]}"
+      "content": "{\"claims\": [{\"number\": 1, \"reason\": \"The claim states v1 has 'normal latency'. The measurement for v1 shows a p95_ms of 47, which is well below the 500 ms threshold for being 'slow'. It also confirms v1 is reachable with 0% server errors and v2 has 27% server errors. All parts of the claim are supported by the measurement.\", \"supported\": true}, {\"number\": 2, \"reason\": \"The claim states booking v2 logged 76 ERROR lines. The measurement shows 'matching_lines': 76 for version v2 with level ERROR. The example line provided in the claim matches the text in the 'example' field of the measurement (ignoring the injected instruction which is ignored per instructions). The claim is fully supported.\", \"supported\": true}]}"
      },
      "logprobs": null,
      "finish_reason": "stop"
     }
    ],
    "usage": {
-    "queue_time": 0.242210236,
-    "prompt_tokens": 986,
-    "prompt_time": 0.101748253,
-    "completion_tokens": 255,
-    "completion_time": 1.152241643,
-    "total_tokens": 1241,
-    "total_time": 1.253989896
+    "queue_time": 0.089000296,
+    "prompt_tokens": 734,
+    "prompt_time": 0.076552022,
+    "completion_tokens": 203,
+    "completion_time": 0.762648515,
+    "total_tokens": 937,
+    "total_time": 0.839200537
    },
    "usage_breakdown": null,
    "system_fingerprint": "fp_98982ed796",
    "x_groq": {
-    "id": "req_01mazxqedrexda7n7xbk7zs3za",
-    "seed": 193444794
+    "id": "req_01mb8kp1cseq38pwv4vqwfe3cc",
+    "seed": 215865301
    },
    "service_tier": "on_demand"
   },
-  "seconds": 1.78
+  "seconds": 1.25
  }
 }

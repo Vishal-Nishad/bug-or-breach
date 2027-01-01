@@ -1,0 +1,38 @@
+{
+ "73d24d15d711ed6b4e02d163637a58f4e117564ec686663c07aca5b461d0b007": {
+  "reply": {
+   "id": "chatcmpl-a0ab9866-2761-472b-8a69-4bfe7a0b6371",
+   "object": "chat.completion",
+   "created": 1798524038,
+   "model": "qwen/qwen3.8-27b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"claims\": [{\"number\": 1, \"reason\": \"The measurement ev_1 explicitly lists v2's current server_error_percent as 25.4.\", \"supported\": true}, {\"number\": 2, \"reason\": \"The measurement ev_2 explicitly states matching_lines is 69 for the specified query (component booking, contains 500, min_level ERROR, minutes 3, version v2).\", \"supported\": true}]}"
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.0552464,
+    "prompt_tokens": 691,
+    "prompt_time": 0.125609378,
+    "completion_tokens": 97,
+    "completion_time": 0.449303424,
+    "total_tokens": 788,
+    "total_time": 0.574912802
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_424cb89518",
+   "x_groq": {
+    "id": "req_01mb065trke0b9797fg46pcjqz",
+    "seed": 1056606636
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.88
+ }
+}

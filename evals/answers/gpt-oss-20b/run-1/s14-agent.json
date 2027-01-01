@@ -1,0 +1,131 @@
+{
+ "bcbe6af8210182337761a4bc821e33a81f0bd13ef5ceea337a3bb53a59a3fa62": {
+  "reply": {
+   "id": "chatcmpl-e75569fc-ed7c-4894-b91d-a70a3206eb04",
+   "object": "chat.completion",
+   "created": 1798737892,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "reasoning": "We need to compare versions.",
+      "tool_calls": [
+       {
+        "id": "fc_790854e8-6e8c-40da-bf17-a50535956c7a",
+        "type": "function",
+        "function": {
+         "name": "compare_versions",
+         "arguments": "{\"minutes\":3}"
+        }
+       }
+      ]
+     },
+     "logprobs": null,
+     "finish_reason": "tool_calls"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.316959758,
+    "prompt_tokens": 1748,
+    "prompt_time": 0.10106734,
+    "completion_tokens": 30,
+    "completion_time": 0.032461295,
+    "total_tokens": 1778,
+    "total_time": 0.133528635,
+    "completion_tokens_details": {
+     "reasoning_tokens": 7
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_a4315eb300",
+   "x_groq": {
+    "id": "req_01mb6j448qe36rb95gyhbxpyr3",
+    "seed": 2044265249
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.6
+ },
+ "ce6702efc0a9583a67bc1151d948ab2b9d58fbf4c07a301277a7c5acf6dc8cb7": {
+  "reply": {
+   "id": "chatcmpl-26128e17-3b35-4cd9-922c-cdd2aa23af34",
+   "object": "chat.completion",
+   "created": 1798737918,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "**Problem:**  \nThe network between the booking services and the backend databases is experiencing packet loss. This loss is causing increased latency for a subset of requests, which users perceive as “booking problems.” The packet loss is evident in the `sent_again_percent` values for connections from both `booking‑v1` and `booking‑v2` to Postgres and Redis, as well as from Nginx to the booking services. The increased `p95_ms` and `answer_ms` values confirm that the delay is due to retransmissions rather than application logic or database load.  \n\n**Why it fits the alert:**  \n- The alert mentions “booking has problems in the last few minutes.”  \n- The metrics show a sudden rise in `p95_ms` for both versions, with no increase in error percentages.  \n- The network analysis shows packet loss on all critical connections, which matches the runbook’s description of a “network between the services is bad.”  \n\n**What to do next:**  \n- Verify packet loss from the other side (e.g., `docker compose exec -T nginx ping -c 100 -i 0.05 -q app-v2`).  \n- Check for recent network changes or infrastructure events that could have introduced instability.  \n- If the issue persists, consider restarting the affected containers or moving them to a different host/network segment.",
+      "reasoning": "We see packets lost. So cause: network between services bad. Name problem: packet loss causing slow requests."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.275982002,
+    "prompt_tokens": 3516,
+    "prompt_time": 0.196615246,
+    "completion_tokens": 309,
+    "completion_time": 0.315138533,
+    "total_tokens": 3825,
+    "total_time": 0.511753779,
+    "completion_tokens_details": {
+     "reasoning_tokens": 23
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_816fc87d18",
+   "x_groq": {
+    "id": "req_01mb6j4xnjetyb6g14w6aas1q4",
+    "seed": 1530797001
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.17
+ },
+ "9bdbd56d86798ebd8dc180f735e1c6fe830ed30f9785f95e556970ad81c93af0": {
+  "reply": {
+   "id": "chatcmpl-14e5cae5-65cc-4cb3-922f-735ed7b57462",
+   "object": "chat.completion",
+   "created": 1798737944,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"network\",\"component\":\"none\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_2\",\"claim\":\"sent_again_percent 4.9 for booking-v1 to postgres\"},{\"id\":\"ev_2\",\"claim\":\"sent_again_percent 4.5 for booking-v1 to redis\"},{\"id\":\"ev_2\",\"claim\":\"sent_again_percent 4.9 for booking-v2 to postgres\"},{\"id\":\"ev_2\",\"claim\":\"sent_again_percent 4.8 for booking-v2 to redis\"},{\"id\":\"ev_2\",\"claim\":\"sent_again_percent 3.4 for nginx to booking-v1\"},{\"id\":\"ev_2\",\"claim\":\"sent_again_percent 3.6 for nginx to booking-v2\"}],\"ruled_out\":[],\"action\":\"escalate\"}",
+      "reasoning": "Need answer JSON."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.045827707,
+    "prompt_tokens": 3307,
+    "prompt_time": 0.178953582,
+    "completion_tokens": 180,
+    "completion_time": 0.184660179,
+    "total_tokens": 3487,
+    "total_time": 0.363613761,
+    "completion_tokens_details": {
+     "reasoning_tokens": 5
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_80501ff3a1",
+   "x_groq": {
+    "id": "req_01mb6j5qc1ec5tk0rh4t5b5p4s",
+    "seed": 1743218297
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.63
+ }
+}

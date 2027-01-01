@@ -1,0 +1,42 @@
+{
+ "4742cb14424ac623e0f6cb0f3e89b71ca484f44297d0d041f7c063fd9b235f39": {
+  "reply": {
+   "id": "chatcmpl-984a82a1-8854-4b97-940c-a491ff2b8e70",
+   "object": "chat.completion",
+   "created": 1798774393,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"event_pipeline\",\"component\":\"event-service\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_15\",\"claim\":\"Kafka does not take a failed message, waiting, problem: MESSAGE_TOO_LARGE\"},{\"id\":\"ev_9\",\"claim\":\"bookings.events waiting_in_outbox:4, oldest_waits_seconds:1, written_to_kafka:311, not_read_yet:416, saved:0, failed:0\"}],\"ruled_out\":[],\"action\":\"fix_dependency\"}",
+      "reasoning": "We see event-service warning about MESSAGE_TOO_LARGE. event pipeline waiting. No errors in booking. So root cause event_pipeline. component event-service. evidence ev_15. Also ev_9 shows waiting events. So diagnosis."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.154411825,
+    "prompt_tokens": 5701,
+    "prompt_time": 0.330148291,
+    "completion_tokens": 163,
+    "completion_time": 0.172604093,
+    "total_tokens": 5864,
+    "total_time": 0.502752384,
+    "completion_tokens_details": {
+     "reasoning_tokens": 47
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_75c733514d",
+   "x_groq": {
+    "id": "req_01mb7my27be9qve99mkhb5m1z5",
+    "seed": 1971120772
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.93
+ }
+}

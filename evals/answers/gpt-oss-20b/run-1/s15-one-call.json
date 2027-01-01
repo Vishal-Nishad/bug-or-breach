@@ -1,0 +1,42 @@
+{
+ "10e05fc903fcc62948f0b5a9cf6719dbbf9a7eefb992a2d5202aa615d7453f62": {
+  "reply": {
+   "id": "chatcmpl-3b2f21af-095e-4951-9711-fefa67f16283",
+   "object": "chat.completion",
+   "created": 1798743533,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"network\",\"component\":\"nginx\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_7\",\"claim\":\"nginx->booking-v2 connection had a broken_off event and a p95 answer_ms of 854 ms, indicating a network failure\"},{\"id\":\"ev_11\",\"claim\":\"nginx error log contains a recv() failed (104: Connection reset by peer) while reading response header from upstream, confirming a network issue\"}],\"ruled_out\":[],\"action\":\"escalate\"}",
+      "reasoning": "We see p95 ms increased for both v1 and v2. v2 client_error increased. network shows broken_off 1 for nginx->v2. Also nginx error log shows recv() failed. So network issue. root_cause network. component nginx? end common is nginx. action elevate? network => escalate."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.046661844,
+    "prompt_tokens": 5880,
+    "prompt_time": 0.336315764,
+    "completion_tokens": 183,
+    "completion_time": 0.192795409,
+    "total_tokens": 6063,
+    "total_time": 0.529111173,
+    "completion_tokens_details": {
+     "reasoning_tokens": 66
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_80501ff3a1",
+   "x_groq": {
+    "id": "req_01mb6qg9ejeyvtfxdfnd8mgda8",
+    "seed": 1147100660
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.01
+ }
+}

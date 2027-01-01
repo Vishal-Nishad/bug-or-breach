@@ -1,0 +1,38 @@
+{
+ "b5272d1c8a7ab659cabac99ac7dc5309cb23c570e51feb72f27fdc35916435fe": {
+  "reply": {
+   "id": "chatcmpl-4a9e8c97-65ad-4e9a-b7ac-524901d0bdb8",
+   "object": "chat.completion",
+   "created": 1798774403,
+   "model": "qwen/qwen3.8-27b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"claims\": [{\"number\": 1, \"reason\": \"The measurement shows the message text 'Kafka does not take a failed message, waiting' and the problem 'MESSAGE_TOO_LARGE', which matches the claim exactly.\", \"supported\": true}, {\"number\": 2, \"reason\": \"The measurement for bookings.events lists exactly these values: waiting_in_outbox:4, oldest_waits_seconds:1, written_to_kafka:311, not_read_yet:416, saved:0, failed:0.\", \"supported\": true}]}"
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.054687047,
+    "prompt_tokens": 845,
+    "prompt_time": 0.061975282,
+    "completion_tokens": 119,
+    "completion_time": 0.237093872,
+    "total_tokens": 964,
+    "total_time": 0.299069154
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_a1293f40b5",
+   "x_groq": {
+    "id": "req_01mb7myc7fehgrdhx7xrdwdafp",
+    "seed": 1163425018
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.43
+ }
+}

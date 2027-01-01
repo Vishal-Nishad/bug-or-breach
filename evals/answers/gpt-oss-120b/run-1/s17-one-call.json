@@ -1,0 +1,45 @@
+{
+ "5b0fa5598d85d65f35f83110ecb1674fb1505f41caa999c844241316063a99fe": {
+  "reply": {
+   "id": "chatcmpl-30a68b9d-8dec-4acd-a614-e90594d074b6",
+   "object": "chat.completion",
+   "created": 1798738822,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"network\",\n  \"component\": \"nginx\",\n  \"confidence\": \"medium\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_7\",\n      \"claim\": \"encryption failed: certificate_expired for 115 connections, with 74 failures in the last 2 minutes\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_5\"\n    },\n    {\n      \"cause\": \"event_pipeline\",\n      \"evidence_id\": \"ev_9\"\n    },\n    {\n      \"cause\": \"attack\",\n      \"evidence_id\": \"ev_8\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    },\n    {\n      \"cause\": \"no_fault\",\n      \"evidence_id\": \"ev_1\"\n    }\n  ],\n  \"action\": \"escalate\"\n}",
+      "reasoning": "We need output JSON. Determine root cause. Metrics show both v1 and v2 normal latency, no errors. No dependency issues. Network shows encryption failed certificates expired many connections from users to nginx on port443. That could cause problems. Users see booking problems. Likely network certificate issue. So root cause network. Component? The failing end is users? but network issue is certificate expired on nginx, so component maybe nginx. Action escalate. Confidence medium. Evidence: ev_7 shows encryption failed certificate expired 115, failed_in_last_2_minutes 74. Also ev_11 shows many requests but maybe okay. No other issues. So ruled_out others: bad_release, dependency, event_pipeline, attack, traffic, no_fault. Provide list."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.292265373,
+    "prompt_tokens": 5653,
+    "prompt_time": 0.326693785,
+    "completion_tokens": 393,
+    "completion_time": 0.531111174,
+    "total_tokens": 6046,
+    "total_time": 0.857804959,
+    "prompt_tokens_details": {
+     "cached_tokens": 512
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 153
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_cd1f275931",
+   "x_groq": {
+    "id": "req_01mb6k0fz6eags41a09twyde0r",
+    "seed": 645304848
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.5
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "e5b7fb94ad587919ab47e04e168104f50e0f4e14a09578f69d23108aa3686b23": {
+  "reply": {
+   "id": "chatcmpl-0e14adfc-9047-4787-85f7-511cc99a7cfd",
+   "object": "chat.completion",
+   "created": 1798738865,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"bad_release\",\n  \"component\": \"booking-v2\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_7\",\n      \"claim\": \"booking-v2 connections to redis on port 6380 are refused (163 refused, 107 failed in last 2 minutes)\"\n    },\n    {\n      \"id\": \"ev_10\",\n      \"claim\": \"booking-v2 logs contain multiple WARNINGS about Redis connection errors to redis:6380\"\n    }\n  ],\n  \"ruled_out\": [],\n  \"action\": \"reduce_canary\"\n}",
+      "reasoning": "We need output JSON. Identify issue: v2 cannot connect to redis:6380 (refused). So bad_release. Component booking-v2. Confidence high. Evidence ev_7 (refused), ev_10 warnings. Root cause bad_release. Ruled_out others maybe dependency (redis reachable on 6379, but v2 uses wrong port). That's config bug, still bad_release. No need list ruled_out. Action rollback or reduce_canary. Probably reduce_canary."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.051059003,
+    "prompt_tokens": 5923,
+    "prompt_time": 0.136669217,
+    "completion_tokens": 243,
+    "completion_time": 0.387111729,
+    "total_tokens": 6166,
+    "total_time": 0.523780946,
+    "prompt_tokens_details": {
+     "cached_tokens": 512
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 99
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_ebe84a590d",
+   "x_groq": {
+    "id": "req_01mb6k1tecevfv3gqgdxgps60h",
+    "seed": 1135537344
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 2.02
+ }
+}

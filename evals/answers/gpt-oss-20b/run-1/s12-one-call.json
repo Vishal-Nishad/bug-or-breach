@@ -1,0 +1,42 @@
+{
+ "495f1ba0f3cf20957e108c1fa8d8b90f3915335b72b04095dc645a29d3e43cf4": {
+  "reply": {
+   "id": "chatcmpl-c52c8acb-5f95-4f90-8594-e357c65738b6",
+   "object": "chat.completion",
+   "created": 1798738510,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"bad_release\",\"component\":\"booking-v2\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_1\",\"claim\":\"v2 server_error_percent is 27.0% now and 29.09% at 08:23:15, while v1 is 0.0%\"} ,{\"id\":\"ev_7\",\"claim\":\"booking-v2 logs show 76 ERROR lines with ValueError: no room in the list for the name\"} ,{\"id\":\"ev_10\",\"claim\":\"search_logs for booking component shows 76 ERROR lines for v2 between 08:20:15 and 08:23:10\"}],\"ruled_out\":[],\"action\":\"reduce_canary\"}",
+      "reasoning": "We see v2 has 27% server_error_percent now, 29% at 08:23. v1 fine. Logs show errors in v2. So root cause bad_release. component booking-v2. confidence high. evidence ev_1, ev_7, ev_10. ruled_out none. action reduce_canary or rollback. choose reduce_canary."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.277903137,
+    "prompt_tokens": 5842,
+    "prompt_time": 0.291991651,
+    "completion_tokens": 237,
+    "completion_time": 0.243048243,
+    "total_tokens": 6079,
+    "total_time": 0.535039894,
+    "completion_tokens_details": {
+     "reasoning_tokens": 77
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_4f7e7dc26e",
+   "x_groq": {
+    "id": "req_01mb6jpzkwez79b6qkbhamgmdd",
+    "seed": 1609667865
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.63
+ }
+}

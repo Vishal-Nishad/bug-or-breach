@@ -1,0 +1,42 @@
+{
+ "f3e1b2f731b3a5ad404c653e276315a3fefba1f509f825a5efa9ad6aaa426662": {
+  "reply": {
+   "id": "chatcmpl-2380bf95-b79d-443a-b8cf-421d7778808b",
+   "object": "chat.completion",
+   "created": 1798774081,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"no_fault\",\"component\":\"none\",\"confidence\":\"high\",\"evidence\":[],\"ruled_out\":[],\"action\":\"none\"}",
+      "reasoning": "We see no errors. All metrics normal. No event waiting. So no fault."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.27857177,
+    "prompt_tokens": 5653,
+    "prompt_time": 0.325706449,
+    "completion_tokens": 59,
+    "completion_time": 0.060746559,
+    "total_tokens": 5712,
+    "total_time": 0.386453008,
+    "completion_tokens_details": {
+     "reasoning_tokens": 18
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_ed70b23331",
+   "x_groq": {
+    "id": "req_01mb7mmhhfecf9x15mzqydgd08",
+    "seed": 493234900
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.94
+ }
+}

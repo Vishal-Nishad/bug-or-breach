@@ -1,45 +1,42 @@
 {
- "92d4cab997fe1678d96041ef6c0e51a055478d954ee3206aa545c558d5940fb0": {
+ "f625ad97886d79142bb3bbaece99ff144b7318894168d2c243ceef283919abc5": {
   "reply": {
-   "id": "chatcmpl-fa5f74d7-72e1-4e37-92b1-6bc45be7d189",
+   "id": "chatcmpl-2e0cf0fc-d45e-45b5-9fec-90f34610254d",
    "object": "chat.completion",
-   "created": 1798491045,
+   "created": 1798738108,
    "model": "openai/gpt-oss-120b",
    "choices": [
     {
      "index": 0,
      "message": {
       "role": "assistant",
-      "content": "{\n  \"root_cause\": \"bad_release\",\n  \"component\": \"booking-v2\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_7\",\n      \"claim\": \"ERROR logs from booking v2 show KeyError: 'PAYMENTS_URL'\"\n    },\n    {\n      \"id\": \"ev_8\",\n      \"claim\": \"nginx errors: \\\"app-v2 could not be resolved\\\" and \\\"connect() failed (111: Connection refused) while connecting to upstream\\\"\"\n    },\n    {\n      \"id\": \"ev_1\",\n      \"claim\": \"v2 is not reachable by monitoring and had 0 requests in the last minutes\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_5\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    },\n    {\n      \"cause\": \"attack\",\n      \"evidence_id\": \"ev_8\"\n    }\n  ],\n  \"action\": \"rollback\"\n}",
-      "reasoning": "We need output JSON. Identify issue: v2 errors KeyError, unreachable, p95 spikes in v1 at 20:47-48. v1 p95 increased to 241 ms likely due to upstream errors from v2 causing retries? Nginx logs show errors resolving app-v2 and connection refused. So v2 bad release causing errors and affecting overall latency. Root cause bad_release. Component booking-v2. Confidence high. Evidence: ev_7 (error logs v2), ev_8 (nginx cannot resolve app-v2, connection refused), ev_1 (v2 unreachable now). Ruled out: dependency (ev5 shows all ok), traffic (ev2 normal), attack none. Provide action rollback."
+      "content": "{\n  \"root_cause\": \"bad_release\",\n  \"component\": \"booking-v2\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_1\",\n      \"claim\": \"v2 cannot be reached by monitoring and had 0 requests in the last 3 minutes\"\n    },\n    {\n      \"id\": \"ev_7\",\n      \"claim\": \"nginx to booking-v2 had a refused connection (1 packet) indicating the service is not responding\"\n    },\n    {\n      \"id\": \"ev_10\",\n      \"claim\": \"booking v2 logs contain ERROR lines: KeyError: 'PAYMENTS_URL'\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_5\"\n    },\n    {\n      \"cause\": \"network\",\n      \"evidence_id\": \"ev_7\"\n    },\n    {\n      \"cause\": \"event_pipeline\",\n      \"evidence_id\": \"ev_9\"\n    },\n    {\n      \"cause\": \"attack\",\n      \"evidence_id\": \"ev_8\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    }\n  ],\n  \"action\": \"rollback\"\n}",
+      "reasoning": "We need output JSON. Determine root cause: v2 has errors KeyError, unreachable, low requests, but overall booking works. Likely bad_release. Evidence: ev_10 shows errors in v2. ev_7 shows connection refused to v2. ev_1 shows v2 unreachable. So root cause bad_release, component booking-v2, action rollback or reduce_canary. Confidence high. ruled_out: dependency (ev5 shows ok), network (no packet loss, ev7 shows no issues), event_pipeline ok, attack none, traffic none. Provide evidence list."
      },
      "logprobs": null,
      "finish_reason": "stop"
     }
    ],
    "usage": {
-    "queue_time": 0.055161292,
-    "prompt_tokens": 3595,
-    "prompt_time": 0.081604715,
-    "completion_tokens": 396,
-    "completion_time": 0.53455862,
-    "total_tokens": 3991,
-    "total_time": 0.616163335,
-    "prompt_tokens_details": {
-     "cached_tokens": 256
-    },
+    "queue_time": 0.324371417,
+    "prompt_tokens": 5685,
+    "prompt_time": 0.133409621,
+    "completion_tokens": 403,
+    "completion_time": 0.539180472,
+    "total_tokens": 6088,
+    "total_time": 0.672590093,
     "completion_tokens_details": {
-     "reasoning_tokens": 150
+     "reasoning_tokens": 118
     }
    },
    "usage_breakdown": null,
-   "system_fingerprint": "fp_97a7cdb00c",
+   "system_fingerprint": "fp_32df589b64",
    "x_groq": {
-    "id": "req_01maz6pysgeqavtxgt53fmg5xs",
-    "seed": 156855361
+    "id": "req_01mb6japwsemm82smzqjkdv21y",
+    "seed": 1387687202
    },
    "service_tier": "on_demand"
   },
-  "seconds": 0.98
+  "seconds": 1.12
  }
 }

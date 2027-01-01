@@ -1,0 +1,38 @@
+{
+ "4d112d297ed280107e07a64e189fd91c27b40003848fe2a3f44ae691a4e21446": {
+  "reply": {
+   "id": "chatcmpl-23d4b5c4-3ae7-48b3-8c20-b50f923a1501",
+   "object": "chat.completion",
+   "created": 1798797222,
+   "model": "qwen/qwen3.8-27b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"claims\": [{\"number\": 1, \"reason\": \"The claim text matches the example line for the group with count 140 exactly.\", \"supported\": true}, {\"number\": 2, \"reason\": \"The claim text matches the example line for the group with count 115 exactly.\", \"supported\": true}, {\"number\": 3, \"reason\": \"The claim text matches the example line for the group with count 95 exactly.\", \"supported\": true}, {\"number\": 4, \"reason\": \"The claim text matches the example line for the group with count 71 exactly.\", \"supported\": true}, {\"number\": 5, \"reason\": \"The claim text matches the example line for the group with count 140 exactly.\", \"supported\": true}, {\"number\": 6, \"reason\": \"The claim text matches the example line for the group with count 115 exactly.\", \"supported\": true}]}"
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.059936942,
+    "prompt_tokens": 1701,
+    "prompt_time": 0.117762789,
+    "completion_tokens": 224,
+    "completion_time": 0.466715684,
+    "total_tokens": 1925,
+    "total_time": 0.584478473
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_a1293f40b5",
+   "x_groq": {
+    "id": "req_01mb8apr16ercb9z3rzbcd2epe",
+    "seed": 1616481379
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.11
+ }
+}

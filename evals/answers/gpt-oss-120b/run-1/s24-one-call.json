@@ -1,0 +1,45 @@
+{
+ "9f9a8d556c0136c662d514418815cdbe4f205fff47b35ce7e1fb7fb697d96ffb": {
+  "reply": {
+   "id": "chatcmpl-e868ed81-5014-43f4-a51b-a359493b7a6e",
+   "object": "chat.completion",
+   "created": 1798739125,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"event_pipeline\",\n  \"component\": \"event-service\",\n  \"confidence\": \"medium\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_9\",\n      \"claim\": \"bookings.events have 416 not read yet and 4 waiting in outbox, indicating events are delayed\"\n    },\n    {\n      \"id\": \"ev_15\",\n      \"claim\": \"event-service logs warn that Kafka does not take a failed message, waiting due to MESSAGE_TOO_LARGE\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_5\"\n    },\n    {\n      \"cause\": \"network\",\n      \"evidence_id\": \"ev_7\"\n    },\n    {\n      \"cause\": \"attack\",\n      \"evidence_id\": \"ev_8\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    }\n  ],\n  \"action\": \"fix_dependency\"\n}",
+      "reasoning": "We need output JSON. Determine root cause. Metrics show both v1 and v2 normal latency, errors 0. Event pipeline shows warnings: Kafka does not take a failed message, waiting, MESSAGE_TOO_LARGE. Also many not read yet events. But bookings work? Users report problems maybe delayed events. Likely event_pipeline issue. Component: event-service (or outbox-relay/kafka). The warning from event-service about message too large indicates event-service can't publish to Kafka, causing backlog. So root cause event_pipeline. Action fix_dependency? For event pipeline, action fix_dependency per spec. Component event-service. Confidence medium. Evidence: ev_9 (events waiting), ev_15 (warning). Also maybe ev_5 shows dependencies fine. So ruled_out: bad_release (v2 metrics fine), dependency (deps reachable), network (no packet loss), attack (no login attempts), traffic (requests normal). Provide ruled_out list."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.1641785,
+    "prompt_tokens": 5701,
+    "prompt_time": 0.120341179,
+    "completion_tokens": 446,
+    "completion_time": 0.59804178,
+    "total_tokens": 6147,
+    "total_time": 0.718382959,
+    "prompt_tokens_details": {
+     "cached_tokens": 512
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 192
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_ea5c5e4872",
+   "x_groq": {
+    "id": "req_01mb6k9qz4e62afcba066zv5hn",
+    "seed": 1630332857
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.39
+ }
+}

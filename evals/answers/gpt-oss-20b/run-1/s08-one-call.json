@@ -1,0 +1,45 @@
+{
+ "0e5a324909fb0fe43fb6a3ace0baca7cbe3c5d5854c236dbdb91b70a5b24f7c6": {
+  "reply": {
+   "id": "chatcmpl-5e594c07-2ef6-4807-86a9-c16c1ae6e2bb",
+   "object": "chat.completion",
+   "created": 1798738351,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"dependency\",\"component\":\"postgres\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_10\",\"claim\":\"request crashed | GET /api/v1/units/ 500 | sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) connection to server at \\\"postgres\\\" (192.168.128.5), port 5432 failed: FATAL:  sorry, too many clients already\"},{\"id\":\"ev_12\",\"claim\":\"2026-12-31 07:24:07.958 UTC [12910] FATAL:  sorry, too many clients already\"}],\"ruled_out\":[],\"action\":\"fix_dependency\"}",
+      "reasoning": "We see many errors: too many clients to postgres. So dependency: postgres. Root cause: dependency. Evidence ev_10, ev_12. Also ev_5 shows postgres reachable. But logs show too many clients. So rule out network? network shows no broken off? but nginx shows broken_off 20. But main error is postgres. So component postgres. Confidence high. Action fix_dependency. Ruled_out: none."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.051510435,
+    "prompt_tokens": 6152,
+    "prompt_time": 0.356869054,
+    "completion_tokens": 239,
+    "completion_time": 0.264910444,
+    "total_tokens": 6391,
+    "total_time": 0.621779498,
+    "prompt_tokens_details": {
+     "cached_tokens": 512
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 88
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_c5a89987dc",
+   "x_groq": {
+    "id": "req_01mb6jj4gfe1yaejrq701ytzpt",
+    "seed": 442425390
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.92
+ }
+}

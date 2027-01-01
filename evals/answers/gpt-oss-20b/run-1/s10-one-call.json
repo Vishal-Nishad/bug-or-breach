@@ -1,0 +1,42 @@
+{
+ "9d8d43286385f2263a080488124c8d4ffe158dd8ec502b392606c714ef6bf00e": {
+  "reply": {
+   "id": "chatcmpl-cfc6bc37-561f-4b1a-b1fd-473333854405",
+   "object": "chat.completion",
+   "created": 1798738439,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"bad_release\",\"component\":\"booking-v2\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_1\",\"claim\":\"v2 client_error_percent increased from 0.0 to 0.7% while v1 remained low (0.2%)\"}],\"ruled_out\":[],\"action\":\"reduce_canary\"}",
+      "reasoning": "We see v2 client_error increased from 0 to 0.7% vs 0.2% v1. p95 ms increased slightly. No server errors. Dependencies fine. Event pipeline fine. No logs. So likely bad_release. root_cause bad_release. component booking-v2. confidence high. evidence: ev_1 shows client_error_percent. Also ev_1 shows median. So action reduce_canary. ruled_out none."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.273744312,
+    "prompt_tokens": 5734,
+    "prompt_time": 0.340462132,
+    "completion_tokens": 174,
+    "completion_time": 0.179530011,
+    "total_tokens": 5908,
+    "total_time": 0.519992143,
+    "completion_tokens_details": {
+     "reasoning_tokens": 92
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_816fc87d18",
+   "x_groq": {
+    "id": "req_01mb6jmt3redy87sp9gsv6qnxc",
+    "seed": 460103871
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.4
+ }
+}

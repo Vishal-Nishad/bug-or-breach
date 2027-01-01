@@ -1,0 +1,140 @@
+{
+ "3d4e6b77d4a0de63627760b6b57e8e05fb0b1bbad70762fd0c8381d607060ea1": {
+  "reply": {
+   "id": "chatcmpl-c5141822-4096-4b16-8fdc-f20a5890e0ba",
+   "object": "chat.completion",
+   "created": 1798709619,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "reasoning": "Need compare_versions.",
+      "tool_calls": [
+       {
+        "id": "fc_c7fcb358-cb72-4cb2-8f65-ffe92a2a5a90",
+        "type": "function",
+        "function": {
+         "name": "compare_versions",
+         "arguments": "{\"minutes\":3}"
+        }
+       }
+      ]
+     },
+     "logprobs": null,
+     "finish_reason": "tool_calls"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.050398091,
+    "prompt_tokens": 1696,
+    "prompt_time": 0.015984079,
+    "completion_tokens": 28,
+    "completion_time": 0.029689889,
+    "total_tokens": 1724,
+    "total_time": 0.045673968,
+    "prompt_tokens_details": {
+     "cached_tokens": 1536
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 5
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_c5a89987dc",
+   "x_groq": {
+    "id": "req_01mb5q5aa2er5s9mq7vz2b2sec",
+    "seed": 535157632
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.3
+ },
+ "843573463bbe062ad2a194dd044de813c8050afb2626f8e1e25e7b0e371670a4": {
+  "reply": {
+   "id": "chatcmpl-ee746cac-5530-4840-9b1f-3b4474503ef6",
+   "object": "chat.completion",
+   "created": 1798709630,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "**Root cause**\n\nThe alert is caused by a sudden spike in failed login attempts coming from a handful of IP addresses.  \nThe `get_security_activity` data shows:\n\n* **3‑minute window** – 1 587 login tries, 1 417 failures, 984 distinct accounts that failed, and only 12 distinct addresses.  \n* The top three addresses each attempted ~480 logins, almost all of which failed, and a few accounts were actually opened from those addresses.\n\nThis pattern matches the “many logins fail” run‑book: a brute‑force or credential‑stuffing attack.  \nBecause the login failures are client‑side errors (the server is correctly refusing the credentials), the overall error percentages and response times for the booking service remain healthy, but users experience a high rate of “wrong password” messages and the booking flow stalls.\n\n**What to do next**\n\n1. **Block or rate‑limit the offending IPs** – use the firewall or the application’s rate‑limiting logic to stop further attempts from those addresses.  \n2. **Notify the security team** – they can investigate whether the accounts that were opened belong to real users or are compromised.  \n3. **Check for account lock‑out or CAPTCHA** – ensure the login flow has a lock‑out or CAPTCHA after a certain number of failures to mitigate future attacks.  \n4. **Monitor for new attack patterns** – keep an eye on `get_security_activity` for any new clusters of failed logins.\n\nNo infrastructure component (Postgres, Redis, RabbitMQ, Kafka) is affected; the issue is purely an authentication‑level attack.",
+      "reasoning": "We see many failed logins from few addresses. Likely brute force or attack. Need to check if login failures are client errors? In compare_versions, client_error_percent high ~33% both v1 and v2. So many failed logins. So cause: brute force attack. Ask for get_security_activity already shows. So answer: many login attempts from few addresses, likely attack."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.050665346,
+    "prompt_tokens": 2934,
+    "prompt_time": 0.105866923,
+    "completion_tokens": 423,
+    "completion_time": 0.459404038,
+    "total_tokens": 3357,
+    "total_time": 0.565270961,
+    "prompt_tokens_details": {
+     "cached_tokens": 1536
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 80
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_c5a89987dc",
+   "x_groq": {
+    "id": "req_01mb5q5mxtekga2qe39kmde26c",
+    "seed": 15216265
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.86
+ },
+ "7e82eabf4fe884e63c82e9229369c5a764f60eb354adecd9e4e0f2d8825d7433": {
+  "reply": {
+   "id": "chatcmpl-c5acd1ba-eb2e-48f0-ada5-e6171b1a7373",
+   "object": "chat.completion",
+   "created": 1798709641,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"attack\",\"component\":\"none\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_2\",\"claim\":\"now: 1587 login tries, 1417 failed, 984 accounts that failed, 12 addresses that failed\"},{\"id\":\"ev_2\",\"claim\":\"top addresses: 8c9e01bcd6022f65 – 477 tries, 470 failed accounts; 34bd5f8bba23784b – 478 tries, 468 failed accounts; bb94f2c60554a1c8 – 477 tries, 467 failed accounts\"}],\"ruled_out\":[],\"action\":\"limit_logins\"}",
+      "reasoning": "We need to produce JSON with fields. Root cause: attack. Component: none? For attack, component is the server that sends data? But here it's login attempts from addresses. The attack is on login service. So component could be booking-v1 or v2? But the attack is on login, not booking. The component that must be repaired is the login endpoint? But not listed. So maybe component none. Action: limit_logins. Confidence high. Evidence list: from ev_2. Provide claim strings exactly."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.045179185,
+    "prompt_tokens": 2782,
+    "prompt_time": 0.155625977,
+    "completion_tokens": 255,
+    "completion_time": 0.273482177,
+    "total_tokens": 3037,
+    "total_time": 0.429108154,
+    "prompt_tokens_details": {
+     "cached_tokens": 768
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 107
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_e99e93f2ac",
+   "x_groq": {
+    "id": "req_01mb5q5zmfezs9rdwpa2x08mvq",
+    "seed": 1470143851
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.73
+ }
+}

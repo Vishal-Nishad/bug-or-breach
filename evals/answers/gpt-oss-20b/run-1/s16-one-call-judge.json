@@ -1,0 +1,38 @@
+{
+ "6dcc0e71c7ecafa753540ab2d6a1ef9922c45b4bd9f8d2aeb4f9962cb8ce97d2": {
+  "reply": {
+   "id": "chatcmpl-074f4b2c-48ef-4fe8-b873-b5f2549bb2b2",
+   "object": "chat.completion",
+   "created": 1798774045,
+   "model": "qwen/qwen3.8-27b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"claims\": [{\"number\": 1, \"reason\": \"The measurement ev_10 explicitly lists a group with the example text 'request crashed | GET /api/v1/guests/ 500 | sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) connection to server at \\\"postgres\\\" (192.168.112.5), port 5432 failed: server closed the connection unexpectedly'. The claim matches this text exactly.\", \"supported\": true}, {\"number\": 2, \"reason\": \"The measurement ev_7 contains a link from 'booking-v1' to 'postgres' with the field 'failed_in_last_2_minutes': 107. The claim accurately cites this specific value.\", \"supported\": true}]}"
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.055981822,
+    "prompt_tokens": 2318,
+    "prompt_time": 0.159276256,
+    "completion_tokens": 170,
+    "completion_time": 0.35969976,
+    "total_tokens": 2488,
+    "total_time": 0.518976016
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_a1293f40b5",
+   "x_groq": {
+    "id": "req_01mb7mkdyqe658cfrnhb2z4mm0",
+    "seed": 637908488
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.78
+ }
+}

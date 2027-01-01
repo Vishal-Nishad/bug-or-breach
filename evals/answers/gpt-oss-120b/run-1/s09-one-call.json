@@ -1,42 +1,42 @@
 {
- "2bef4054a49d8beac8ed935c96aa9ff25d43817a619f4802b68179a84dfccd12": {
+ "fa65f563ab73991719674696214350a912a39cf99b8bba1bb95b153464238d9e": {
   "reply": {
-   "id": "chatcmpl-3816b3f2-3aca-4c59-a5b1-e2f499274aae",
+   "id": "chatcmpl-a6f93ff3-9553-4b09-9e9e-d6dd0ca4ac75",
    "object": "chat.completion",
-   "created": 1798493244,
+   "created": 1798738390,
    "model": "openai/gpt-oss-120b",
    "choices": [
     {
      "index": 0,
      "message": {
       "role": "assistant",
-      "content": "{\n  \"root_cause\": \"traffic\",\n  \"component\": \"booking-v1\",\n  \"confidence\": \"medium\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_2\",\n      \"claim\": \"requests per second for v1 jumped from ~13 to 124.71 at 21:24:55\"\n    },\n    {\n      \"id\": \"ev_3\",\n      \"claim\": \"p95_ms for v1 rose to 3644 at 21:24:55 after being ~21 earlier\"\n    },\n    {\n      \"id\": \"ev_1\",\n      \"claim\": \"median_ms for v1 increased to 1635 in the last 3 minutes (previously 84)\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_5\"\n    }\n  ],\n  \"action\": \"rate_limit\"\n}",
-      "reasoning": "We need output JSON. Identify root cause: v1 latency spikes p95 huge at 21:22-24. v2 fine. Traffic increased sharply at 21:22 for both versions. Likely traffic surge causing load on v1 leading to latency. But v2 handles fine, maybe v1 is slower. Could be bad_release of v1? but v1 is stable. Traffic cause fits. So root_cause traffic, component booking-v1? action rate_limit. confidence medium. Evidence: ev_2 requests per second spike, ev_3 p95 spike, ev_1 median ms increase for v1. ruled_out: bad_release (v2 fine), dependency (ev_5 shows healthy), attack? not listed. Provide empty list for others."
+      "content": "{\n  \"root_cause\": \"traffic\",\n  \"component\": \"none\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_2\",\n      \"claim\": \"requests per second for v1 rose from ~6.5 to 84.37 in the last minutes\"\n    },\n    {\n      \"id\": \"ev_3\",\n      \"claim\": \"p95 latency for v1 jumped from 105 ms to 6539 ms in the last minutes\"\n    },\n    {\n      \"id\": \"ev_4\",\n      \"claim\": \"server error percent remains 0 % for both versions\"\n    },\n    {\n      \"id\": \"ev_7\",\n      \"claim\": \"nginx→booking‑v1 answer_ms median 3546 ms, p95 7487 ms, indicating heavy load\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_5\"\n    },\n    {\n      \"cause\": \"network\",\n      \"evidence_id\": \"ev_7\"\n    },\n    {\n      \"cause\": \"attack\",\n      \"evidence_id\": \"ev_8\"\n    },\n    {\n      \"cause\": \"event_pipeline\",\n      \"evidence_id\": \"ev_9\"\n    }\n  ],\n  \"action\": \"rate_limit\"\n}",
+      "reasoning": "We need output JSON. Determine root cause: v1 latency spiked huge p95 6539ms, requests per sec up to 84. Likely traffic surge? v2 fine. So traffic overall increased causing overload on v1. So root_cause traffic. Component none. Action rate_limit. Confidence high. Evidence: ev_2 shows requests per sec jump, ev_3 shows p95 spike, ev_4 shows no server errors, ev_7 shows nginx->v1 answer_ms high. Ruled_out: bad_release (v2 fine), dependency (deps healthy ev5), network (no packet loss, answer_ms high but due to load), attack (no login anomalies), event_pipeline (events fine). Provide ruled_out entries."
      },
      "logprobs": null,
      "finish_reason": "stop"
     }
    ],
    "usage": {
-    "queue_time": 0.056240538,
-    "prompt_tokens": 3355,
-    "prompt_time": 0.079977591,
-    "completion_tokens": 390,
-    "completion_time": 0.547491971,
-    "total_tokens": 3745,
-    "total_time": 0.627469562,
+    "queue_time": 0.287859286,
+    "prompt_tokens": 5763,
+    "prompt_time": 0.142798513,
+    "completion_tokens": 485,
+    "completion_time": 0.64233737,
+    "total_tokens": 6248,
+    "total_time": 0.785135883,
     "completion_tokens_details": {
-     "reasoning_tokens": 158
+     "reasoning_tokens": 154
     }
    },
    "usage_breakdown": null,
-   "system_fingerprint": "fp_93a3f47329",
+   "system_fingerprint": "fp_b122d113d3",
    "x_groq": {
-    "id": "req_01maz8t2cqe48b4pdgsd4h6rfq",
-    "seed": 1170241746
+    "id": "req_01mb6jka7eehcbh6as92nwfxq1",
+    "seed": 648400489
    },
    "service_tier": "on_demand"
   },
-  "seconds": 0.89
+  "seconds": 1.64
  }
 }

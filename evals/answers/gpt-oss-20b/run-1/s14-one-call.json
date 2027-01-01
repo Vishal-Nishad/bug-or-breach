@@ -1,0 +1,42 @@
+{
+ "f0b91357232f259cdbf0d3c2daddc8bc994332b36984594ca1b27facf8a05fef": {
+  "reply": {
+   "id": "chatcmpl-9336148b-07cf-4fd9-99b1-261317637a24",
+   "object": "chat.completion",
+   "created": 1798740994,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"network\",\"component\":\"nginx\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_7\",\"claim\":\"nginx to booking-v1 answer_ms p95 1450 ms and booking-v2 answer_ms p95 853 ms, indicating delayed responses\"}],\"ruled_out\":[],\"action\":\"escalate\"}",
+      "reasoning": "We see network issue: nginx to booking-v1 p95 1450ms, answer_ms high. Also booking-v2 to postgres p95 1500ms. So network. root_cause network. component nginx? end common is nginx. evidence ev_7. Also event_pipeline fine. So action escalate."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.314999072,
+    "prompt_tokens": 5898,
+    "prompt_time": 0.373147124,
+    "completion_tokens": 147,
+    "completion_time": 0.149430496,
+    "total_tokens": 6045,
+    "total_time": 0.52257762,
+    "completion_tokens_details": {
+     "reasoning_tokens": 65
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_e189667b30",
+   "x_groq": {
+    "id": "req_01mb6n2s7nevkrb0ckbsvkywmt",
+    "seed": 612455520
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.29
+ }
+}

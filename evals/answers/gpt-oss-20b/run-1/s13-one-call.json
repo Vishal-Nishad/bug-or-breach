@@ -1,0 +1,45 @@
+{
+ "26daf46a02d3ac6dbe4977d605d61e3b29fd9862cd0d570949dd41b8c419c778": {
+  "reply": {
+   "id": "chatcmpl-aab15e93-7893-431f-8c70-b45d360aac54",
+   "object": "chat.completion",
+   "created": 1798738555,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"network\",\"component\":\"nginx\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_7\",\"claim\":\"1% or more of the packets were lost on 3 of 8 connections: booking-v2 to postgres, booking-v2 to redis, nginx to booking-v2.\"}],\"ruled_out\":[],\"action\":\"escalate\"}",
+      "reasoning": "We see v2 p95 spikes, network loss 1% on nginx to v2. So root cause network. component nginx. confidence high. evidence ev_7. ruled_out none. action escalate."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.281513014,
+    "prompt_tokens": 5775,
+    "prompt_time": 0.603906242,
+    "completion_tokens": 131,
+    "completion_time": 0.138443351,
+    "total_tokens": 5906,
+    "total_time": 0.742349593,
+    "prompt_tokens_details": {
+     "cached_tokens": 512
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 43
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_e11c8bbf69",
+   "x_groq": {
+    "id": "req_01mb6jrc0ke1hsftxxdkyx1y7a",
+    "seed": 1282254420
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.23
+ }
+}

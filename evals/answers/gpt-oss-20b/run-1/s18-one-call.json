@@ -1,0 +1,42 @@
+{
+ "c6711a1a47cf9a7e42b03ca3e6a830f78b91e3f67c05ef4ac6dd3f1cd51974ff": {
+  "reply": {
+   "id": "chatcmpl-a99201c9-de9c-4405-99d0-c72d045c1236",
+   "object": "chat.completion",
+   "created": 1798774127,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"dependency\",\"component\":\"redis\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_7\",\"claim\":\"booking-v2 to redis on port 6380 shows refused connections (163 refused, 107 failed in last 2 minutes)\"}],\"ruled_out\":[],\"action\":\"fix_dependency\"}",
+      "reasoning": "We see redis refused on v2. So root cause dependency. component redis. confidence high. evidence ev_7 and ev_10. ruled_out none. action fix_dependency."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.285226729,
+    "prompt_tokens": 5923,
+    "prompt_time": 0.327486566,
+    "completion_tokens": 114,
+    "completion_time": 0.115861258,
+    "total_tokens": 6037,
+    "total_time": 0.443347824,
+    "completion_tokens_details": {
+     "reasoning_tokens": 37
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_d3e146e1a5",
+   "x_groq": {
+    "id": "req_01mb7mnxrdegsrfq0vkq9jwwwy",
+    "seed": 980350723
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.01
+ }
+}

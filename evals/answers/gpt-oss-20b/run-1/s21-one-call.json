@@ -1,0 +1,42 @@
+{
+ "0fbca0978a4e9ef877d1cb34c26d0f52d5b9846995fe8b7b24173b9d9ddf3d04": {
+  "reply": {
+   "id": "chatcmpl-4cc87cd8-176b-4d02-a7e4-fe6e3e045b8f",
+   "object": "chat.completion",
+   "created": 1798774266,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"event_pipeline\",\"component\":\"event-service\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_9\",\"claim\":\"events.bookings.events waiting_in_outbox 3, oldest_waits_seconds 1, written_to_kafka 256, not_read_yet 0, saved 257, failed 0\"},{\"id\":\"ev_15\",\"claim\":\"No logs at all arrived from event-service in this period\"}],\"ruled_out\":[],\"action\":\"fix_dependency\"}",
+      "reasoning": "We see p95 spike in v1 at 06:17:41 to 217 ms vs 53 before. Also v2 p95 92. No server errors. Event pipeline waiting 3 events. No logs from event-service. So event-service maybe down. That is event_pipeline. Component event-service. Confidence high. Root cause event_pipeline. Action fix_dependency. No other causes."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.274762047,
+    "prompt_tokens": 5933,
+    "prompt_time": 0.335303709,
+    "completion_tokens": 193,
+    "completion_time": 0.19635289,
+    "total_tokens": 6126,
+    "total_time": 0.531656599,
+    "completion_tokens_details": {
+     "reasoning_tokens": 81
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_4f7e7dc26e",
+   "x_groq": {
+    "id": "req_01mb7mt68zemca8qsctst5qc05",
+    "seed": 434223016
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.93
+ }
+}

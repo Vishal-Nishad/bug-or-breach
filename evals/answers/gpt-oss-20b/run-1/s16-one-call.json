@@ -1,0 +1,42 @@
+{
+ "c0b9f112e15f91986a3e931bf7dde5e728a2437351d99d2f392eb11107f5bcc6": {
+  "reply": {
+   "id": "chatcmpl-641f6a96-3a43-42cf-b8af-b7e14a8c8952",
+   "object": "chat.completion",
+   "created": 1798774044,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"dependency\",\"component\":\"postgres\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_10\",\"claim\":\"request crashed | GET /api/v1/guests/ 500 | sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) connection to server at \\\"postgres\\\" (192.168.112.5), port 5432 failed: server closed the connection unexpectedly\"},{\"id\":\"ev_7\",\"claim\":\"failed_in_last_2_minutes:107\"}],\"ruled_out\":[],\"action\":\"fix_dependency\"}",
+      "reasoning": "We see errors: many OperationalError to postgres. Network shows failed connections from booking to postgres: failed_in_last_2_minutes: 107 for v1, 59 for v2. Also nginx upstream failures 502. So root cause dependency: postgres. evidence ev_10 logs errors. ev_7 shows failed connections. So component postgres. confidence high. action fix_dependency. ruled_out none."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.320630754,
+    "prompt_tokens": 6961,
+    "prompt_time": 0.381756521,
+    "completion_tokens": 208,
+    "completion_time": 0.217904969,
+    "total_tokens": 7169,
+    "total_time": 0.59966149,
+    "completion_tokens_details": {
+     "reasoning_tokens": 82
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_feb9b278f1",
+   "x_groq": {
+    "id": "req_01mb7mkcvne2z9mtzqcjp9axpn",
+    "seed": 134587929
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.26
+ }
+}

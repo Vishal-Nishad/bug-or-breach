@@ -1,0 +1,45 @@
+{
+ "38b6240c7f5795c8b0f64e551e3278c1d0a5c417720e05d66d3389546b1be27b": {
+  "reply": {
+   "id": "chatcmpl-9785a3e1-e69a-45e2-9a68-e528a245d81d",
+   "object": "chat.completion",
+   "created": 1798738998,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"network\",\n  \"component\": \"nginx\",\n  \"confidence\": \"medium\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_3\",\n      \"claim\": \"p95 latency for booking‑v1 spiked to 217 ms at 06:17:41, while it was around 50 ms earlier\"\n    },\n    {\n      \"id\": \"ev_7\",\n      \"claim\": \"nginx→booking‑v1 answer_ms p95 is 92 ms, indicating increased response time on the network path\"\n    },\n    {\n      \"id\": \"ev_4\",\n      \"claim\": \"server_error_percent is 0 % for both versions, so the apps themselves are not failing\"\n    },\n    {\n      \"id\": \"ev_5\",\n      \"claim\": \"all dependencies (postgres, redis, rabbitmq, kafka) are reachable and healthy\"\n    },\n    {\n      \"id\": \"ev_9\",\n      \"claim\": \"event pipeline shows only a few events waiting a second, not a systemic delay\"\n    },\n    {\n      \"id\": \"ev_8\",\n      \"claim\": \"no signs of attack: login failures are low and distributed\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_3\"\n    },\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_5\"\n    },\n    {\n      \"cause\": \"event_pipeline\",\n      \"evidence_id\": \"ev_9\"\n    },\n    {\n      \"cause\": \"attack\",\n      \"evidence_id\": \"ev_8\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    },\n    {\n      \"cause\": \"no_fault\",\n      \"evidence_id\": \"ev_4\"\n    }\n  ],\n  \"action\": \"escalate\"\n}",
+      "reasoning": "We need output JSON. Determine root cause. v2 p95 increased from 58 to 70, v1 p95 spiked to 217 now vs 53 before. So latency issue overall maybe network between nginx and booking-v1 increased answer_ms p95 92 vs earlier? network shows answer_ms p95 for nginx->v1 92, for v2 77. Spike in v1 latency likely network. No server errors. Dependencies healthy. Event pipeline small wait. No attack signs. Traffic normal. So root cause network. Component likely nginx? Or both? Bad connections common end maybe nginx? latency between nginx and booking-v1 increased. So component nginx. Action escalate. Confidence medium. ruled_out other causes: bad_release, dependency, event_pipeline, attack, traffic, no_fault. Provide evidence ids for claims: ev_3 shows p95 spike for v1, ev_7 shows answer_ms p95 92 for nginx->v1. Also ev_4 shows no server errors. ev_5 shows dependencies fine. ev_9 shows event pipeline fine. ev_8 shows no attack. Provide."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.05352014,
+    "prompt_tokens": 5933,
+    "prompt_time": 0.13237274,
+    "completion_tokens": 661,
+    "completion_time": 0.899780815,
+    "total_tokens": 6594,
+    "total_time": 1.032153555,
+    "prompt_tokens_details": {
+     "cached_tokens": 512
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 230
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_19e7a9fd38",
+   "x_groq": {
+    "id": "req_01mb6k5vx3e6eaenp5wrccgnn4",
+    "seed": 484689565
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.71
+ }
+}

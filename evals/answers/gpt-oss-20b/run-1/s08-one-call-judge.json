@@ -1,0 +1,38 @@
+{
+ "6cd21e7a295a86228a2c20936b2f045dcaa674246b1316d7cc96871963a64de7": {
+  "reply": {
+   "id": "chatcmpl-7b134f05-ec10-4dad-84f2-8e72e25c0ec6",
+   "object": "chat.completion",
+   "created": 1798738352,
+   "model": "qwen/qwen3.8-27b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"claims\": [{\"number\": 1, \"reason\": \"The claim is a direct quote of the example line provided in the measurement for the group with count 140. The instructions state that for search_logs, the example shows what all lines in that group say. Therefore, the measurement supports the claim that this specific text appeared in the logs.\", \"supported\": true}, {\"number\": 2, \"reason\": \"The claim is a direct quote of the example line provided in the measurement for the group with count 1000. The instructions state that for search_logs, the example shows what all lines in that group say. Therefore, the measurement supports the claim that this specific text appeared in the logs.\", \"supported\": true}]}"
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.059578545,
+    "prompt_tokens": 1527,
+    "prompt_time": 0.108126675,
+    "completion_tokens": 155,
+    "completion_time": 0.308676196,
+    "total_tokens": 1682,
+    "total_time": 0.416802871
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_a1293f40b5",
+   "x_groq": {
+    "id": "req_01mb6jj5eeejcv7n1vt1k584r9",
+    "seed": 1999564086
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.78
+ }
+}

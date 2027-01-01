@@ -1,0 +1,131 @@
+{
+ "8a6bd91733cd1277d49b53dfc2187f4531cd376b5479d2f13cfca415c6017359": {
+  "reply": {
+   "id": "chatcmpl-cea3d12d-8bfd-4c20-bf7d-d0131826f8fb",
+   "object": "chat.completion",
+   "created": 1798709471,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "reasoning": "Need compare_versions.",
+      "tool_calls": [
+       {
+        "id": "fc_9503752d-8c34-42ed-8afb-f5579decee5e",
+        "type": "function",
+        "function": {
+         "name": "compare_versions",
+         "arguments": "{\"minutes\":3}"
+        }
+       }
+      ]
+     },
+     "logprobs": null,
+     "finish_reason": "tool_calls"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.278238492,
+    "prompt_tokens": 1696,
+    "prompt_time": 0.090777157,
+    "completion_tokens": 28,
+    "completion_time": 0.0288861,
+    "total_tokens": 1724,
+    "total_time": 0.119663257,
+    "completion_tokens_details": {
+     "reasoning_tokens": 5
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_d23c14756c",
+   "x_groq": {
+    "id": "req_01mb5q0sezeketmr1tdrwe7srv",
+    "seed": 628881786
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.29
+ },
+ "99c7477985809f292f6a009ff7bff4ddf98d5dae6bef720bda753ba5ac033c09": {
+  "reply": {
+   "id": "chatcmpl-bd33a86e-c829-4432-8b7d-57f7c9d30dc0",
+   "object": "chat.completion",
+   "created": 1798709495,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "The problem is caused by an expired TLS certificate.\n\n**Evidence**\n\n* `analyze_network` shows that all 115 connections from users to Nginx on port 443 had a failed TLS handshake with the reason `certificate_expired`.  \n* No other component shows errors or high latency; the application (v1/v2) and the backend services are healthy.  \n* The runbook for “Nginx refuses requests: HTTP 502, 504, 429 or a certificate warning” confirms that a certificate expiry is the typical cause of this symptom.\n\n**Conclusion**\n\nThe booking service is not failing internally; the requests are being rejected by Nginx because the SSL/TLS certificate it presents to clients has expired. Re‑issue or renew the certificate and reload Nginx to restore normal operation.",
+      "reasoning": "We see certificate expired for all 115 connections. So likely TLS cert expired. So cause: expired certificate."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.275365121,
+    "prompt_tokens": 3195,
+    "prompt_time": 0.204168776,
+    "completion_tokens": 196,
+    "completion_time": 0.201030263,
+    "total_tokens": 3391,
+    "total_time": 0.405199039,
+    "completion_tokens_details": {
+     "reasoning_tokens": 23
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_ed70b23331",
+   "x_groq": {
+    "id": "req_01mb5q1h00ec1a0kn23wsp33h6",
+    "seed": 335245976
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.44
+ },
+ "0579ecbff7873069a50ebfeb5db318f3bdf9a6351d423bd3cc0eed5eeee83cda": {
+  "reply": {
+   "id": "chatcmpl-82534d90-8a1d-4009-ab9e-54163ab76d0d",
+   "object": "chat.completion",
+   "created": 1798709518,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"network\",\"component\":\"nginx\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_2\",\"claim\":\"failed_in_last_2_minutes:74\"},{\"id\":\"ev_2\",\"claim\":\"certificate_expired\"}],\"ruled_out\":[],\"action\":\"escalate\"}",
+      "reasoning": "We need to output JSON with fields. Root cause: network. Component: nginx? The bad connections are from users to nginx on port 443. So component is nginx. Action: network => escalate. Confidence high. Evidence list: ev_2 claim about certificate_expired. Also ev_2 claim about failed_in_last_2_minutes 74. Provide both. No ruled_out."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.271177093,
+    "prompt_tokens": 2873,
+    "prompt_time": 0.155295322,
+    "completion_tokens": 149,
+    "completion_time": 0.153096176,
+    "total_tokens": 3022,
+    "total_time": 0.308391498,
+    "completion_tokens_details": {
+     "reasoning_tokens": 79
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_aef561cf8e",
+   "x_groq": {
+    "id": "req_01mb5q276qe53rvcyqv89zfben",
+    "seed": 443127641
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.88
+ }
+}

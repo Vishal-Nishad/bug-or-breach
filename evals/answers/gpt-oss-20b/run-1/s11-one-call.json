@@ -1,0 +1,42 @@
+{
+ "642d0f78e88986886d34d2821ac6638b4eab0e3e807dd651a75cb09a6e9dd65e": {
+  "reply": {
+   "id": "chatcmpl-ccbecb1d-4081-4dc4-9c3a-3d455fe6ae67",
+   "object": "chat.completion",
+   "created": 1798738465,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"dependency\",\"component\":\"rabbitmq\",\"confidence\":\"medium\",\"evidence\":[{\"id\":\"ev_14\",\"claim\":\"No logs at all arrived from rabbitmq in this period. It may be stopped, or logging may be broken. This is not proof that it is healthy.\"}],\"ruled_out\":[],\"action\":\"fix_dependency\"}",
+      "reasoning": "We need to decide root cause. Logs show no logs from rabbitmq and event-service. That suggests they might be down. But booking still works. So dependency issue: rabbitmq/kafka? But no logs from rabbitmq. Could be stopped. So root cause dependency. Component rabbitmq? Also event-service. But choose one. Probably rabbitmq. Evidence ev_14 shows no logs. So dependency. Confidence medium. Action fix_dependency. Ruled_out none."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.288493452,
+    "prompt_tokens": 3448,
+    "prompt_time": 0.258252796,
+    "completion_tokens": 179,
+    "completion_time": 0.185862508,
+    "total_tokens": 3627,
+    "total_time": 0.444115304,
+    "completion_tokens_details": {
+     "reasoning_tokens": 95
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_565badff47",
+   "x_groq": {
+    "id": "req_01mb6jnkyhee99mzzedmvb89mx",
+    "seed": 1982781644
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.99
+ }
+}

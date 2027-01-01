@@ -1,0 +1,45 @@
+{
+ "463390901a5fca952af6cd284d7b76c86acdecaa792d09ee66dbe839b51bea5b": {
+  "reply": {
+   "id": "chatcmpl-9b3d0053-b288-4fea-b4d4-aaa72aecf8de",
+   "object": "chat.completion",
+   "created": 1798738907,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"attack\",\n  \"component\": \"none\",\n  \"confidence\": \"high\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_1\",\n      \"claim\": \"client_error_percent rose from ~17% to ~33% for both v1 and v2 in the last 3 minutes\"\n    },\n    {\n      \"id\": \"ev_8\",\n      \"claim\": \"login attempts surged with 1587 tries, 1417 failures, and many accounts and addresses failing\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_5\"\n    },\n    {\n      \"cause\": \"network\",\n      \"evidence_id\": \"ev_7\"\n    },\n    {\n      \"cause\": \"event_pipeline\",\n      \"evidence_id\": \"ev_9\"\n    },\n    {\n      \"cause\": \"traffic\",\n      \"evidence_id\": \"ev_2\"\n    }\n  ],\n  \"action\": \"limit_logins\"\n}",
+      "reasoning": "We need output JSON. Determine root cause: client_error_percent high for both v1 and v2 increased recently. Likely bad_release? v2 also high but v1 also increased client errors from 16.9 to 32.9. Could be attack (many failed logins). ev_8 shows many failed logins many addresses. So attack. root_cause attack. component none? Attack target server? The login failures are on booking service handling auth, but attack is many failed logins. Component none per spec for attack? It says for attack, component is the server that sends the data, or none. Here attackers are external users, so component none. Action limit_logins. Confidence high.\n\nProvide evidence list. Use ev_1 for client_error increase, ev_8 for failed logins. Also ev_2 shows rising request rate but not huge. Provide ruled_out: dependency (ev_5 shows healthy), network (ev_7 shows answer_ms reasonable), event_pipeline (ev_9 shows no waiting), traffic (ev_2 not huge). Provide.\n\nNow format."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.285795847,
+    "prompt_tokens": 5838,
+    "prompt_time": 0.40429088,
+    "completion_tokens": 459,
+    "completion_time": 0.652206603,
+    "total_tokens": 6297,
+    "total_time": 1.056497483,
+    "prompt_tokens_details": {
+     "cached_tokens": 512
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 224
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_b122d113d3",
+   "x_groq": {
+    "id": "req_01mb6k32rrehzv9dyk603fa3kf",
+    "seed": 969748622
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.8
+ }
+}

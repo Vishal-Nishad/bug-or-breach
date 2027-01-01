@@ -1,0 +1,42 @@
+{
+ "2ee1f5bddc10f7cadb22e6d58fe5957ff14a1dacdd50fe2c990f25cd11e83922": {
+  "reply": {
+   "id": "chatcmpl-c4f99b94-4630-47c7-b704-fad53ce56564",
+   "object": "chat.completion",
+   "created": 1798774218,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"no_fault\",\"component\":\"none\",\"confidence\":\"high\",\"evidence\":[],\"ruled_out\":[],\"action\":\"none\"}",
+      "reasoning": "We see no errors, event pipeline fine, no logs event-service. But no logs maybe stopped. But booking works. No faults. So no_fault."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.275959333,
+    "prompt_tokens": 5890,
+    "prompt_time": 0.486999377,
+    "completion_tokens": 73,
+    "completion_time": 0.075796943,
+    "total_tokens": 5963,
+    "total_time": 0.56279632,
+    "completion_tokens_details": {
+     "reasoning_tokens": 32
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_f102a3179c",
+   "x_groq": {
+    "id": "req_01mb7mrq88ey1bx3jzbtpwzrsj",
+    "seed": 848002516
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.09
+ }
+}

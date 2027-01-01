@@ -1,0 +1,42 @@
+{
+ "0f70afe1af0e5308e1ea3f89fb7945a1c84cdd5b9f6397c5b21f0d4d75442176": {
+  "reply": {
+   "id": "chatcmpl-c10eccd1-25b0-45a6-b36a-54a53402c247",
+   "object": "chat.completion",
+   "created": 1798738303,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"dependency\",\"component\":\"postgres\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_10\",\"claim\":\"request crashed | GET /api/v1/reservations/ 500 | sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00 (Background on this error at: https://sqlalche.me/e/20/3o7r)\"},{\"id\":\"ev_5\",\"claim\":\"sessions_waiting_for_a_lock\\\":30.0\"}],\"ruled_out\":[],\"action\":\"fix_dependency\"}",
+      "reasoning": "We see many errors: SQLAlchemy timeout due to connection pool limit. That indicates dependency: postgres connection pool exhausted. Evidence ev_10 shows many errors. ev_5 shows postgres connections used 36 of 100, sessions waiting for lock 30, longest transaction 244s. So dependency issue. Also ev_7 shows booking-v1 to postgres had 0 packets, but that's low. But errors are from v1. So root cause dependency. component postgres. confidence high. evidence list: ev_10, ev_5. ruled_out: maybe network? but no evidence of network issues. So ruled_out empty. action fix_dependency."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.154523088,
+    "prompt_tokens": 6701,
+    "prompt_time": 0.428577729,
+    "completion_tokens": 265,
+    "completion_time": 0.272365822,
+    "total_tokens": 6966,
+    "total_time": 0.700943551,
+    "completion_tokens_details": {
+     "reasoning_tokens": 132
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_a8c584dda7",
+   "x_groq": {
+    "id": "req_01mb6jgn63ek49hybpgdja7r5w",
+    "seed": 1812192709
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.19
+ }
+}

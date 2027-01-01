@@ -1,0 +1,42 @@
+{
+ "1c3dc0b73744f83f6a8e7f6ea8184b472baa30bc71950bd80fd1bce184befb69": {
+  "reply": {
+   "id": "chatcmpl-c8adb7cf-cd14-4845-bda7-7c3f57a03cac",
+   "object": "chat.completion",
+   "created": 1798774311,
+   "model": "openai/gpt-oss-20b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\"root_cause\":\"bad_release\",\"component\":\"booking-v2\",\"confidence\":\"high\",\"evidence\":[{\"id\":\"ev_1\",\"claim\":\"v2 client_error_percent 7.3 vs v1 0.3\"}],\"ruled_out\":[],\"action\":\"reduce_canary\"}",
+      "reasoning": "We see v2 client_error_percent 7.3 vs 0.3. p95_ms lower. So issue is v2 bad release. No other evidence. So root_cause bad_release, component booking-v2, confidence high. evidence ev_1 claim. ruled_out empty. action reduce_canary."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.274839508,
+    "prompt_tokens": 5757,
+    "prompt_time": 0.331353598,
+    "completion_tokens": 136,
+    "completion_time": 0.142379504,
+    "total_tokens": 5893,
+    "total_time": 0.473733102,
+    "completion_tokens_details": {
+     "reasoning_tokens": 65
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_d23c14756c",
+   "x_groq": {
+    "id": "req_01mb7mvhksexbv3qqbkfkeb39q",
+    "seed": 1993026913
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 0.89
+ }
+}

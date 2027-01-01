@@ -1,0 +1,42 @@
+{
+ "919bec0b274f85f2ba2047442ad31356ffacb58d37efc270a36fd12df4dba23f": {
+  "reply": {
+   "id": "chatcmpl-56a41eee-a09c-42e1-bef4-3442296d60b7",
+   "object": "chat.completion",
+   "created": 1798738950,
+   "model": "openai/gpt-oss-120b",
+   "choices": [
+    {
+     "index": 0,
+     "message": {
+      "role": "assistant",
+      "content": "{\n  \"root_cause\": \"traffic\",\n  \"component\": \"none\",\n  \"confidence\": \"medium\",\n  \"evidence\": [\n    {\n      \"id\": \"ev_2\",\n      \"claim\": \"requests per second for v1 rose from 6.55 to 18.21 in the last minutes, indicating a traffic surge\"\n    },\n    {\n      \"id\": \"ev_3\",\n      \"claim\": \"p95 latency for v1 increased to 80 ms, consistent with higher load\"\n    }\n  ],\n  \"ruled_out\": [\n    {\n      \"cause\": \"bad_release\",\n      \"evidence_id\": \"ev_1\"\n    },\n    {\n      \"cause\": \"dependency\",\n      \"evidence_id\": \"ev_5\"\n    },\n    {\n      \"cause\": \"network\",\n      \"evidence_id\": \"ev_7\"\n    },\n    {\n      \"cause\": \"event_pipeline\",\n      \"evidence_id\": \"ev_9\"\n    },\n    {\n      \"cause\": \"attack\",\n      \"evidence_id\": \"ev_8\"\n    },\n    {\n      \"cause\": \"no_fault\",\n      \"evidence_id\": \"ev_4\"\n    }\n  ],\n  \"action\": \"rate_limit\"\n}",
+      "reasoning": "We need output JSON. Determine root cause: v2 metrics slightly higher latency but okay. No errors. Traffic increased (requests per sec up from 6.55 to 18.21 for v1). That's surge. Likely traffic cause. No dependency issues. No network issues. No event pipeline delay significant. So root_cause traffic. Component none. Action rate_limit. Confidence medium. Evidence: ev_2 shows increase requests_per_second. Also ev_3 shows p95_ms increase for v1 to 80 from earlier low, indicating load. Provide ruled_out: bad_release, dependency, network, event_pipeline, attack, no_fault. Provide evidence ids."
+     },
+     "logprobs": null,
+     "finish_reason": "stop"
+    }
+   ],
+   "usage": {
+    "queue_time": 0.279202381,
+    "prompt_tokens": 5890,
+    "prompt_time": 0.134983517,
+    "completion_tokens": 415,
+    "completion_time": 0.560977217,
+    "total_tokens": 6305,
+    "total_time": 0.695960734,
+    "completion_tokens_details": {
+     "reasoning_tokens": 137
+    }
+   },
+   "usage_breakdown": null,
+   "system_fingerprint": "fp_c98eb13ce4",
+   "x_groq": {
+    "id": "req_01mb6k4dpxe73s66bdn103jhm1",
+    "seed": 1966029399
+   },
+   "service_tier": "on_demand"
+  },
+  "seconds": 1.49
+ }
+}
