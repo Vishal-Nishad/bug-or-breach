@@ -8,8 +8,20 @@ services:
     image: bug-or-breach-eval-worker
     command: ["celery", "-A", "app.worker", "worker", "--loglevel=info", "--concurrency=1"]
   controller: { image: bug-or-breach-eval-controller, ports: !reset [] }
+  # It saves who logged in. In the real system, it reaches Postgres in a network of its own
+  event-service: { image: bug-or-breach-eval-event-service, ports: !reset [], networks: !override [app-network, events, evidence] }
   mcp-server: { image: bug-or-breach-eval-mcp-server, ports: !reset [], depends_on: !reset {} }
   locust: { image: bug-or-breach-eval-locust, ports: !reset [] }
   nginx: { ports: !reset [] }
+  network-analyzer: { image: bug-or-breach-eval-network-analyzer }
+  capture-nginx: &capture { image: bug-or-breach-eval-capture }
+  capture-v1: *capture
+  capture-v2: *capture
+  way-v1: &way { image: bug-or-breach-eval-way }
+  way-v2: *way
+  way-redis: *way
+  way-postgres: *way
+  # Without the databases of the other services. Each network needs addresses, and Docker has too few for many copies
+  postgres: { networks: !override [app-network] }
   mailhog: { ports: !reset [] }
   prometheus: { ports: !reset [] }

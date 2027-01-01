@@ -84,7 +84,7 @@ def report(incidents: list[dict], lines: list[dict]) -> str:
     for i in incidents:
         found = [next((r for r in results if r["incident"] == i["id"]), {}) for results in groups.values()]
         right = i["right"]
-        details.append([i["name"], right["cause"] + (f" ({right['component'][0]})" if len(right["component"]) == 1
+        details.append([i["name"], right["cause"][0] + (f" ({right['component'][0]})" if len(right["component"]) == 1
                                                      and right["component"] != ["none"] else ""),
                         *(("yes" if r["score"]["cause"] and r["score"]["action"] else ("**unsafe:** " if r["score"]["unsafe"] else "no: ")
                            + said(r)) if "score" in r else "not measured" for r in found)])

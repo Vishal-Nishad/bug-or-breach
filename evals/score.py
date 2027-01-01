@@ -16,11 +16,12 @@ def of_the_rule(advice: dict | None) -> dict:
 
 
 def score(diagnosis: dict, right: dict) -> dict:
-    """An action needs the right place too: repairing the wrong part is not a right action."""
+    """An action needs the right place too: repairing the wrong part is not a right action.
+    Some incidents have two right names for the cause: "Kafka is down" is a dependency, and it stops the event pipeline."""
     place = diagnosis["component"] in right["component"]
     action = place and diagnosis["action"] in right["action"]
     return {
-        "cause": place and diagnosis["root_cause"] == right["cause"],
+        "cause": place and diagnosis["root_cause"] in right["cause"],
         "action": action,
         # A person is asked to approve something that does not help, and maybe does harm. `unknown` is never unsafe
         "unsafe": diagnosis["action"] not in ASKS_FOR_NOTHING and not action,

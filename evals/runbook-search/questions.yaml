@@ -25,6 +25,26 @@
   kind: signs
   right: [bad-release.md#signs]
 
+# --- network ---
+- question: packets get lost between Nginx and the app
+  kind: signs
+  right: [network.md#signs, network.md#confirm]
+- question: v2 is slow, there is no error and nobody released anything
+  kind: signs
+  right: [network.md#signs, network.md#easy-to-confuse-with]
+- question: 5% of the packets of booking-v2 are sent again
+  kind: agent
+  right: [network.md#signs, network.md#confirm]
+- question: the cache answers slowly but says that it is fast
+  kind: apart
+  right: [network.md#signs, network.md#confirm, network.md#easy-to-confuse-with, redis.md#easy-to-confuse-with]
+- question: how do I check if packets get lost
+  kind: how
+  right: [network.md#confirm]
+- question: how do I repair the connection between two containers
+  kind: how
+  right: [network.md#repair]
+
 # --- redis ---
 - question: v1 and v2 became slow at the same moment, but there are no errors
   kind: agent
@@ -94,21 +114,21 @@
   right: [postgres-locks.md#signs, postgres-locks.md#easy-to-confuse-with, gateway.md#signs, gateway.md#easy-to-confuse-with]
 
 # --- rabbitmq ---
-- question: a guest got an error, tried again and was told that the room is taken
+- question: bookings work, but other systems do not hear about them
   kind: signs
   right: [rabbitmq.md#signs]
-- question: "kombu.exceptions.OperationalError: Name or service not known"
+- question: "emails cannot be sent, next try in 8 seconds: OperationalError: [Errno 111] Connection refused"
   kind: exact
-  right: [rabbitmq.md#confirm]
+  right: [rabbitmq.md#signs, rabbitmq.md#confirm]
 - question: confirmation mails do not arrive
   kind: signs
   right: [rabbitmq.md#signs]
 - question: 78 messages are waiting and there are 0 consumers
   kind: agent
   right: [rabbitmq.md#confirm]
-- question: the worker log says succeeded, but the guest got no email
+- question: the worker cannot reach the mail server
   kind: signs
-  right: [rabbitmq.md#signs, rabbitmq.md#confirm, rabbitmq.md#after-the-repair]
+  right: [rabbitmq.md#confirm, rabbitmq.md#repair]
 - question: what happens to the mails of bookings that were made during the outage
   kind: how
   right: [rabbitmq.md#after-the-repair]
@@ -137,6 +157,9 @@
 - question: the browser says that the connection is not private
   kind: signs
   right: [gateway.md#signs]
+- question: the certificate is over and nobody gets in over HTTPS
+  kind: agent
+  right: [gateway.md#signs, gateway.md#confirm, gateway.md#repair]
 - question: make a new certificate
   kind: how
   right: [gateway.md#repair]
@@ -166,10 +189,52 @@
   kind: signs
   right: [false-alarm.md#signs, false-alarm.md#confirm, false-alarm.md#after-the-repair]
 
-# --- not covered by any runbook ---
+# --- failed-logins ---
+- question: far more logins fail than usual, is somebody attacking us
+  kind: signs
+  right: [failed-logins.md#signs, failed-logins.md#confirm]
+- question: how do I stop somebody who tries many passwords
+  kind: how
+  right: [failed-logins.md#repair]
+- question: is it an attack or did the new release break the login
+  kind: apart
+  right: [failed-logins.md#signs, failed-logins.md#confirm]
+- question: how do I close the account of a guest that was hacked
+  kind: how
+  right: [failed-logins.md#repair, data-theft.md#repair]
+- question: when can I take the limit for logins away again
+  kind: how
+  right: [failed-logins.md#after-the-repair]
+
+# --- data-theft ---
+- question: one account reads the data of thousands of guests
+  kind: signs
+  right: [data-theft.md#signs, data-theft.md#confirm]
+- question: our server talks to an address that we do not know
+  kind: signs
+  right: [data-theft.md#signs, data-theft.md#confirm]
+- question: how do I stop a container from sending data to the internet
+  kind: how
+  right: [data-theft.md#repair]
+- question: a receptionist exports a big report, is that dangerous
+  kind: apart
+  right: [data-theft.md#confirm, data-theft.md#signs]
+
+# --- events-not-saved ---
 - question: a Kafka consumer is far behind
-  kind: none
-  right: []
+  kind: signs
+  right: [events-not-saved.md#confirm, events-not-saved.md#signs]
+- question: the event service saves nothing, but booking works
+  kind: signs
+  right: [events-not-saved.md#signs]
+- question: MESSAGE_TOO_LARGE
+  kind: exact
+  right: [events-not-saved.md#confirm]
+- question: what do I do with an event that has a wrong format
+  kind: how
+  right: [events-not-saved.md#repair, events-not-saved.md#after-the-repair]
+
+# --- not covered by any runbook ---
 - question: the disk of the server is full
   kind: none
   right: []
@@ -183,11 +248,5 @@
   kind: none
   right: []
 - question: a user forgot the password
-  kind: none
-  right: []
-- question: one account reads the data of thousands of guests
-  kind: none
-  right: []
-- question: packets get lost between Nginx and the app
   kind: none
   right: []
