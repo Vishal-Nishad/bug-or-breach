@@ -1,128 +1,94 @@
+"""Users of the booking app: guests who book rooms, and the reception, which looks at guests and bookings.
 
-from locust import HttpUser, task, between
-from datetime import date, timedelta
-from threading import Lock
-from typing import Any
+Every user logs in with an account and has an address of their own, as in real life. So the events about logins look normal,
+and an attack is different from them.
+"""
 import logging
 import os
 import random
+from datetime import date, timedelta
+from threading import Lock
 
-# ---------------------------------------------------------
-# Configuration
-# ---------------------------------------------------------
-
-# /locust is mounted read-only in Docker.
-# /tmp is writable inside the Locust container.
-LOG_DIR = "/tmp/locust/logs"
-os.makedirs(LOG_DIR, exist_ok=True)
-
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(levelname)s - %(message)s",
-    handlers=[
-        logging.FileHandler(
-            f"{LOG_DIR}/locust_test.log",
-            encoding="utf-8",
-        ),
-        logging.StreamHandler(),
-    ],
-)
+from locust import HttpUser, between, task
 
 logger = logging.getLogger(__name__)
 
-API_PREFIX = "/api/v1"
+API = "/api/v1"
+PASSWORD = "load_dev_only_change_me"  # of all test users. They exist only where this script ran, and own nothing
+ROOMS, GUESTS, RECEPTION = 5, 50, 5
 
-# Shared by users within a Locust process.
-# Each Locust worker process has its own copy.
+# Shared by the users of one Locust process
 _setup_lock = Lock()
-_setup_complete = False
-_shared_guest_ids: list[int] = []
-_shared_unit_ids: list[int] = []
+_unit_ids: list[int] = []
 
 
-def response_id(response) -> int | None:
-    """Extract an integer ID from a successful API response."""
-    try:
-        data = response.json()
-        value = data.get("id") if isinstance(data, dict) else None
-        return int(value) if value is not None else None
-    except (ValueError, TypeError, AttributeError):
-        return None
+def guest_email(i: int) -> str:
+    return f"load_guest_{i}@example.com"
 
 
-class ReservationUser(HttpUser):
+def reception_email(i: int) -> str:
+    return f"load_reception_{i}@example.com"
+
+
+class User(HttpUser):
+    abstract = True
     host = "http://nginx:8080"  # through Nginx, so v1 and v2 both get traffic
     wait_time = between(1, 3)
+    email = ""
 
     def on_start(self):
-        """Prepare shared test data once per Locust worker process."""
-        global _setup_complete
-
+        # These addresses are reserved for tests (RFC 2544). Nginx takes them from this header only on its internal port
+        self.client.headers["X-Forwarded-For"] = f"198.{random.randint(18, 19)}.{random.randint(0, 255)}.{random.randint(1, 254)}"
         with _setup_lock:
-            if not _setup_complete:
-                self._initialize_shared_data()
-                _setup_complete = True
+            if not _unit_ids:
+                self.set_up()
+        self.start_a_visit()
 
-        # Each simulated user uses the data created by setup.
-        self.guest_ids = list(_shared_guest_ids)
-        self.unit_ids = list(_shared_unit_ids)
+    def start_a_visit(self):
+        """Somebody whose right password is refused tries again. Without a login, every other request would be refused too."""
+        for _ in range(4):
+            if self.log_in(self.email, PASSWORD):
+                return
+            self.wait()
 
-        if not self.guest_ids or not self.unit_ids:
-            logger.warning(
-                "No usable guests or units. "
-                "Check the API payloads and endpoint responses."
-            )
+    def log_in(self, email: str, password: str) -> bool:
+        self.client.headers.pop("Authorization", None)
+        with self.client.post(f"{API}/sessions/", json={"email": email, "password": password}, name="POST session",
+                              catch_response=True) as response:
+            if response.status_code == 401:
+                response.success()  # a wrong password is an answer, not a failure of the app
+            if response.status_code != 200:  # and not `response.ok`, which is true after `success()`
+                return False
+            self.client.headers["Authorization"] = f"Bearer {response.json()['token']}"
+            self.guest_id = response.json()["guest_id"]
+            return True
 
-    def _initialize_shared_data(self):
-        """Make sure the test units and guests exist, then remember their IDs."""
-        units = {
-            f"Locust Unit {i}": {
-                "name": f"Locust Unit {i}",
-                "description": f"Load-test unit {i}",
-                "capacity": random.randint(2, 6),
-            }
-            for i in range(1, 6)
-        }
-        guests = {
-            f"locust_guest_{i}@example.com": {
-                "name": f"Locust Guest {i}",
-                "email": f"locust_guest_{i}@example.com",
-                "phone": f"700000{i:04d}",
-            }
-            for i in range(1, 11)
-        }
-        _shared_unit_ids.extend(self._find_or_create("units", "name", units))
-        _shared_guest_ids.extend(self._find_or_create("guests", "email", guests))
+    def set_up(self):
+        """Make the rooms and accounts that are missing. An earlier run, or another Locust process, may have made them."""
+        self.log_in(os.environ["STAFF_EMAIL"], os.environ["STAFF_PASSWORD"])
+        rooms = {f"Locust Unit {i}": {"name": f"Locust Unit {i}", "description": f"Load-test unit {i}", "capacity": 2 + i % 5}
+                 for i in range(1, ROOMS + 1)}
+        guests = {guest_email(i): {"name": f"Load Guest {i}", "email": guest_email(i), "phone": f"700000{i:04d}",
+                                   "password": PASSWORD} for i in range(1, GUESTS + 1)}
+        for i in range(1, RECEPTION + 1):
+            self.create("staff", {"email": reception_email(i), "password": PASSWORD})
+        for email in guests.keys() - self.find("guests", "email", guests).keys():
+            self.create("guests", guests[email])
+        for name in rooms.keys() - self.find("units", "name", rooms).keys():
+            self.create("units", rooms[name])
+        _unit_ids.extend(self.find("units", "name", rooms).values())
+        logger.info("Test data ready: %s rooms", len(_unit_ids))
 
-        logger.info(
-            "Test data ready: %s units, %s guests",
-            len(_shared_unit_ids),
-            len(_shared_guest_ids),
-        )
+    def create(self, resource: str, what: dict) -> None:
+        with self.client.post(f"{API}/{resource}/", json=what, name=f"Setup: create {resource}", catch_response=True) as response:
+            if response.status_code == 409:
+                response.success()  # it exists already
 
-    def _find_or_create(self, resource, key, wanted) -> list[int]:
-        """Reuse what an earlier run created. `wanted` maps a unique name or email to its data."""
-        missing = wanted.keys() - self._find_ids(resource, key, wanted).keys()
-        for name in missing:
-            with self.client.post(
-                f"{API_PREFIX}/{resource}/",
-                json=wanted[name],
-                name=f"Setup: create {resource}",
-                catch_response=True,
-            ) as response:
-                if response.status_code == 409:
-                    response.success()  # another Locust worker was faster
-        return list(self._find_ids(resource, key, wanted).values())
-
-    def _find_ids(self, resource, key, wanted) -> dict[str, int]:
+    def find(self, resource: str, key: str, wanted: dict) -> dict[str, int]:
         """The IDs of the wanted rows that exist. The API returns 100 rows at a time."""
-        found = {}
-        skip = 0
+        found, skip = {}, 0
         while len(found) < len(wanted):
-            response = self.client.get(
-                f"{API_PREFIX}/{resource}/?skip={skip}&limit=100",
-                name=f"Setup: find {resource}",
-            )
+            response = self.client.get(f"{API}/{resource}/?skip={skip}&limit=100", name=f"Setup: find {resource}")
             rows = response.json() if response.ok else []
             found.update({row[key]: row["id"] for row in rows if row[key] in wanted})
             if len(rows) < 100:
@@ -130,83 +96,78 @@ class ReservationUser(HttpUser):
             skip += 100
         return found
 
-    @task(3)
-    def list_guests(self):
-        """Exercise the guest-list endpoint."""
-        self.client.get(
-            f"{API_PREFIX}/guests/",
-            name="GET guests",
-        )
 
-    @task(3)
-    def list_units(self):
-        """Exercise the unit-list endpoint."""
-        self.client.get(
-            f"{API_PREFIX}/units/",
-            name="GET units",
-        )
+class Guest(User):
+    weight = 2
 
-    @task(2)
-    def create_reservation(self):
-        """Create one reservation per task invocation."""
-        if not self.guest_ids or not self.unit_ids:
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.email = guest_email(random.randint(1, GUESTS))
+
+    @task(6)
+    def my_account(self):
+        self.client.get(f"{API}/guests/", name="GET guests")
+
+    @task(6)
+    def look_at_the_rooms(self):
+        self.client.get(f"{API}/units/", name="GET units")
+
+    @task(4)
+    def my_bookings(self):
+        self.client.get(f"{API}/reservations/", name="GET reservations")
+
+    @task(4)
+    def book(self):
+        if not _unit_ids or not self.guest_id:
             return
-
-        guest_id = random.choice(self.guest_ids)
-        unit_id = random.choice(self.unit_ids)
-
         # Bookings stay in the database between runs, so 5 rooms fill up. With a range of
         # 6 months, over 90% were refused, and with 10 years 42% in one long run.
-        check_in_date = date.today() + timedelta(
-            days=random.randint(10, 365_000)
-        )
-        check_out_date = check_in_date + timedelta(
-            days=random.randint(1, 5)
-        )
-
-        payload = {
-            "guest_id": guest_id,
-            "unit_id": unit_id,
-            "check_in_date": check_in_date.isoformat(),
-            "check_out_date": check_out_date.isoformat(),
-            "adults": random.randint(1, 4),
-            "children": random.randint(0, 3),
-        }
-
-        with self.client.post(
-            f"{API_PREFIX}/reservations/",
-            json=payload,
-            name="POST reservation",
-            catch_response=True,
-        ) as response:
-            if response.status_code not in (200, 201):
-                response.failure(
-                    f"Reservation failed: "
-                    f"{response.status_code} {response.text}"
-                )
-                return
-
-            reservation_id = response_id(response)
-            if reservation_id is None:
-                response.failure(
-                    "Reservation response did not contain an integer 'id'"
-                )
-                return
-
-            logger.info(
-                "Created reservation id=%s unit_id=%s guest_id=%s",
-                reservation_id,
-                unit_id,
-                guest_id,
-            )
+        first = date.today() + timedelta(days=random.randint(10, 365_000))
+        last = first + timedelta(days=random.randint(1, 5))
+        with self.client.post(f"{API}/reservations/", name="POST reservation", catch_response=True, json={
+                "guest_id": self.guest_id, "unit_id": random.choice(_unit_ids),
+                "check_in_date": first.isoformat(), "check_out_date": last.isoformat()}) as response:
+            if not response.ok:
+                response.failure(f"Reservation failed: {response.status_code} {response.text}")
 
     @task(2)
-    def list_reservations(self):
-        """Exercise the reservation-list endpoint."""
-        self.client.get(
-            f"{API_PREFIX}/reservations/",
-            name="GET reservations",
-        )
+    def come_back_later(self):
+        """The visit is over, and the next one starts with a login. Now and then somebody mistypes the password first."""
+        self.client.delete(f"{API}/sessions/", name="DELETE session")
+        if random.random() < 0.05:
+            self.log_in(self.email, PASSWORD + "x")
+        self.start_a_visit()
 
 
-__all__ = ["ReservationUser"]
+class Visitor(HttpUser):
+    """Opens the start page from outside, over HTTPS, and checks the certificate like a browser. The others use the internal
+    port. Only one, because Nginx allows each address 10 requests a second there."""
+    fixed_count = 1
+    wait_time = between(1, 2)
+    host = "http://nginx:8080"
+
+    @task
+    def start_page(self):
+        self.client.get("https://booking.test/", name="GET start page", verify="/certs/booking.crt",
+                        headers={"Connection": "close"})  # each visit is a new connection
+
+
+class Reception(User):
+    """Its screen shows 20 rows at a time."""
+    weight = 1
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.email = reception_email(random.randint(1, RECEPTION))
+
+    @task(3)
+    def guests(self):
+        self.client.get(f"{API}/guests/?limit=20", name="GET guests")
+
+    @task(3)
+    def rooms(self):
+        self.client.get(f"{API}/units/", name="GET units")
+
+    @task(4)
+    def bookings(self):
+        self.client.get(f"{API}/reservations/?limit=20", name="GET reservations")

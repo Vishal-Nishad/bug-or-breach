@@ -1,11 +1,11 @@
-FROM locustio/locust:latest
+FROM locustio/locust:2.49.0
 
 USER root
 
-# Crear directorio para logs
+# A folder for the logs
 RUN mkdir -p /locust/logs
 
-# Establecer permisos
+# Everybody may write there
 RUN chown 777 -R /locust/logs
 
 USER locust
