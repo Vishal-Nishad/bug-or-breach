@@ -1,4 +1,4 @@
-"""Sends the messages in the outbox: emails to RabbitMQ, booking events to Kafka.
+"""Sends the messages in the outbox: emails to RabbitMQ, the events about bookings and logins to Kafka.
 
     python -m app.relay
 
@@ -15,13 +15,13 @@ import time
 from collections.abc import Callable, Iterator
 
 from confluent_kafka import Producer
-from prometheus_client import Gauge, start_http_server
+from prometheus_client import CollectorRegistry, Gauge, start_http_server
 from sqlalchemy import Connection, delete, func, select
 
 from app.database.database import engine
 from app.logging_config import configure_logging
 from app.models.models import OutboxMessage
-from app.outbox import BOOKINGS, EMAILS
+from app.outbox import BOOKINGS, EMAILS, LOGINS
 from app.worker import celery_app
 
 logger = logging.getLogger("outbox-relay")
@@ -31,8 +31,10 @@ IDLE_SECONDS = 1
 LONGEST_PAUSE_SECONDS = 30
 KAFKA_SECONDS = 10  # after this, Kafka has said yes or no to every message
 
-WAITING = Gauge("booking_outbox_waiting", "Messages that still have to be sent", ["destination"])
-OLDEST = Gauge("booking_outbox_oldest_seconds", "How long the oldest of them has waited", ["destination"])
+# Apart from the metrics of the booking app, whose code is loaded here too. Otherwise the relay looks like a version of it
+registry = CollectorRegistry()
+WAITING = Gauge("booking_outbox_waiting", "Messages that still have to be sent", ["destination"], registry=registry)
+OLDEST = Gauge("booking_outbox_oldest_seconds", "How long the oldest of them has waited", ["destination"], registry=registry)
 
 # Gets messages, the oldest first, and gives the position of each one that the broker has. It raises if one fails.
 Send = Callable[[list], Iterator[int]]
@@ -88,6 +90,9 @@ def run(destination: str, send: Send) -> None:
     while True:
         try:
             with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as db:
+                # It leaves the pool, so that it is really closed after an error. In the pool it would keep the lock, and the
+                # next try could get another connection and wait for this one forever
+                db.detach()
                 # Only one relay may send to this destination. Two could mix up the order
                 while not db.scalar(select(func.pg_try_advisory_lock(func.hashtext(f"outbox {destination}")))):
                     time.sleep(5)
@@ -103,7 +108,7 @@ def run(destination: str, send: Send) -> None:
 
 def main() -> None:
     configure_logging()
-    start_http_server(8001)
+    start_http_server(8001, registry=registry)
     producer = Producer({
         "bootstrap.servers": os.environ["KAFKA_BROKERS"],
         "client.id": "booking-relay",
@@ -111,7 +116,7 @@ def main() -> None:
         "message.timeout.ms": KAFKA_SECONDS * 1000,
     }, logger=logging.getLogger("kafka"))
     threads = [threading.Thread(target=run, args=args, name=args[0])
-               for args in ((EMAILS, to_rabbitmq), (BOOKINGS, to_kafka(producer)))]
+               for args in ((EMAILS, to_rabbitmq), (BOOKINGS, to_kafka(producer)), (LOGINS, to_kafka(producer)))]
     for thread in threads:
         thread.start()
     logger.info("ready")

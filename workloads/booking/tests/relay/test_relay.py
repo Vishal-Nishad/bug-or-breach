@@ -1,15 +1,16 @@
 """The relay with a real database and fake brokers. Nothing may get lost, whatever fails."""
 import json
+import subprocess
+import sys
 import threading
 
 import pytest
-from prometheus_client import REGISTRY
 from sqlalchemy import func, select, text
 
 from app import relay
 from app.database.database import Base, SessionLocal, engine
 from app.models.models import OutboxMessage
-from app.outbox import BOOKINGS, EMAILS
+from app.outbox import BOOKINGS, EMAILS, LOGINS
 
 
 @pytest.fixture
@@ -104,7 +105,7 @@ def test_no_transaction_is_open_while_the_broker_is_asked(db):
 
 def test_monitoring_sees_what_waits(db):
     def waiting(name):
-        return REGISTRY.get_sample_value(name, {"destination": EMAILS})
+        return relay.registry.get_sample_value(name, {"destination": EMAILS})
 
     save(1, 2)
     db.execute(text("UPDATE outbox SET created_at = now() - interval '5 minutes'"))
@@ -116,33 +117,64 @@ def test_monitoring_sees_what_waits(db):
     assert waiting("booking_outbox_waiting") == 0 == waiting("booking_outbox_oldest_seconds")
 
 
-def test_a_second_relay_waits_and_then_goes_on(db, monkeypatch):
-    """The loop itself: it takes the lock, survives a broken broker, and sends what came in the meantime."""
+@pytest.mark.parametrize("program", ["app.worker", "app.relay"])
+def test_the_background_programs_do_not_load_the_web_app(program):
+    """The web app connects to the database when it is loaded. The email worker has no login for it, so every start of the
+    worker was a failed login in the log of Postgres."""
+    check = f"import sys, {program}; sys.exit('app.main' in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", check]).returncode == 0
+
+
+def test_the_relay_does_not_look_like_a_version_of_the_app():
+    """It loads code of the app, and with it the app's own metrics. So the controller announced that "unknown" had started."""
+    assert {m.name for m in relay.registry.collect()} == {"booking_outbox_waiting", "booking_outbox_oldest_seconds"}
+
+
+@pytest.fixture
+def run_for_a_while(monkeypatch):
+    """The loop itself, with a broker that is down at the first try. Gives (messages that arrived, how long it slept)."""
     class Enough(BaseException):
         pass
 
-    got, slept = [], []
-    broken = [True]
+    def run(when_locked=lambda: None):
+        got, slept, broken = [], [], [True]
 
-    def sleep(seconds):
-        slept.append(seconds)
-        if seconds == 5:  # the lock is taken: let the first relay end
-            db.execute(text("SELECT pg_advisory_unlock_all()"))
-        elif len(slept) > 6:
-            raise Enough
+        def sleep(seconds):
+            slept.append(seconds)
+            if len(slept) > 6:
+                raise Enough
+            if seconds == 5:
+                when_locked()
 
-    def send(messages):
-        if broken.pop() if broken else False:
-            raise ConnectionError("the broker is down")
-        yield from broker(got)(messages)
+        def send(messages):
+            if broken and broken.pop():
+                raise ConnectionError("the broker is down")
+            yield from broker(got)(messages)
 
+        monkeypatch.setattr(relay.time, "sleep", sleep)
+        with pytest.raises(Enough):
+            relay.run(EMAILS, send)
+        return got, slept
+    return run
+
+
+def test_a_second_relay_waits_and_then_goes_on(db, run_for_a_while):
+    """It takes the lock when the first relay ends, survives a broken broker, and sends what came in the meantime."""
     db.execute(select(func.pg_advisory_lock(func.hashtext(f"outbox {EMAILS}"))))
     save(1, 2)
-    monkeypatch.setattr(relay.time, "sleep", sleep)
-    with pytest.raises(Enough):
-        relay.run(EMAILS, send)
+    got, slept = run_for_a_while(when_locked=lambda: db.execute(text("SELECT pg_advisory_unlock_all()")))
     assert slept[:2] == [5, 2]  # waited for the lock, and after the error a little longer than usual
     assert got == [1, 2] and left(db) == []
+
+
+def test_a_relay_that_failed_does_not_wait_for_its_own_lock(db, run_for_a_while):
+    """Its connection went back to the pool with the lock. If the next try got another connection, it waited for itself, for
+    ever. With RabbitMQ and Kafka down at the same time, the two threads could swap their connections like this."""
+    with engine.connect(), engine.connect():
+        pass  # now the pool has other connections that come first
+    save(1)
+    got, slept = run_for_a_while()
+    assert got == [1] and 5 not in slept
 
 
 class FakeKafka:
@@ -189,8 +221,8 @@ def test_every_destination_has_a_thread(monkeypatch):
     started = []
     monkeypatch.setenv("KAFKA_BROKERS", "kafka:9092")
     monkeypatch.setattr(relay, "Producer", lambda *args, **options: FakeKafka())
-    monkeypatch.setattr(relay, "start_http_server", lambda port: None)
+    monkeypatch.setattr(relay, "start_http_server", lambda port, registry: None)
     monkeypatch.setattr(relay, "configure_logging", lambda: None)
     monkeypatch.setattr(threading.Thread, "start", lambda thread: started.append(thread.name))
     relay.main()
-    assert started == [EMAILS, BOOKINGS]
+    assert started == [EMAILS, BOOKINGS, LOGINS]
