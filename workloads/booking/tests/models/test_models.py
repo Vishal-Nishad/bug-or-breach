@@ -33,7 +33,7 @@ def test_unit_model(db_session):
     assert unit.capacity == 2
 
 def test_reservation_model(db_session):
-    # Primero creamos un guest y una unit
+    # First create a guest and a unit
     guest = models.Guest(
         name="Test Guest",
         email="test@example.com",
@@ -50,7 +50,7 @@ def test_reservation_model(db_session):
     db_session.refresh(guest)
     db_session.refresh(unit)
     
-    # Creamos la reserva
+    # Create the reservation
     reservation = models.Reservation(
         guest_id=guest.id,
         unit_id=unit.id,
@@ -69,7 +69,7 @@ def test_reservation_model(db_session):
     assert reservation.status == "active"
 
 def test_reservation_relationships(db_session):
-    # Creamos un guest y una unit
+    # Create a guest and a unit
     guest = models.Guest(
         name="Test Guest",
         email="test@example.com",
@@ -86,7 +86,7 @@ def test_reservation_relationships(db_session):
     db_session.refresh(guest)
     db_session.refresh(unit)
     
-    # Creamos una reserva
+    # Create a reservation
     reservation = models.Reservation(
         guest_id=guest.id,
         unit_id=unit.id,
@@ -97,7 +97,7 @@ def test_reservation_relationships(db_session):
     db_session.commit()
     db_session.refresh(reservation)
     
-    # Verificamos las relaciones
+    # Check the relations
     assert reservation.guest == guest
     assert reservation.unit == unit
     assert reservation in guest.reservations

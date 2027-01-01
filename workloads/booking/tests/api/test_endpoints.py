@@ -15,7 +15,7 @@ def test_create_guest(client, sample_guest_data):
     assert data["phone"] == sample_guest_data["phone"]
 
 def test_get_guests(client, sample_guest_data):
-    # Primero creamos un guest
+    # First create a guest
     client.post("/api/v1/guests/", json=sample_guest_data)
     
     response = client.get("/api/v1/guests/")
@@ -33,7 +33,7 @@ def test_create_unit(client, sample_unit_data):
     assert data["capacity"] == sample_unit_data["capacity"]
 
 def test_get_units(client, sample_unit_data):
-    # Primero creamos una unit
+    # First create a unit
     client.post("/api/v1/units/", json=sample_unit_data)
     
     response = client.get("/api/v1/units/")
@@ -52,7 +52,7 @@ def test_create_reservation(client, sample_reservation_data):
     assert data["check_out_date"] == sample_reservation_data["check_out_date"]
 
 def test_get_reservations(client, sample_reservation_data):
-    # Primero creamos una reserva
+    # First create a reservation
     client.post("/api/v1/reservations/", json=sample_reservation_data)
     
     response = client.get("/api/v1/reservations/")
@@ -62,11 +62,11 @@ def test_get_reservations(client, sample_reservation_data):
     assert data[0]["guest_id"] == sample_reservation_data["guest_id"]
 
 def test_update_reservation(client, sample_reservation_data):
-    # Primero creamos una reserva
+    # First create a reservation
     response = client.post("/api/v1/reservations/", json=sample_reservation_data)
     reservation_id = response.json()["id"]
     
-    # Actualizamos la reserva
+    # Change the reservation
     update_data = {
         "check_in_date": future(40),
         "check_out_date": future(45)
@@ -78,18 +78,18 @@ def test_update_reservation(client, sample_reservation_data):
     assert data["check_out_date"] == update_data["check_out_date"]
 
 def test_overlapping_reservation(client, sample_reservation_data):
-    # Primero creamos una reserva
+    # First create a reservation
     response = client.post("/api/v1/reservations/", json=sample_reservation_data)
     assert response.status_code == 200, f"Failed to create first reservation: {response.json()}"
     
-    # Verificamos que la reserva se creó correctamente
+    # The reservation was created
     data = response.json()
     assert data["guest_id"] == sample_reservation_data["guest_id"]
     assert data["unit_id"] == sample_reservation_data["unit_id"]
     assert data["check_in_date"] == sample_reservation_data["check_in_date"]
     assert data["check_out_date"] == sample_reservation_data["check_out_date"]
     
-    # Intentamos crear una reserva que se solapa
+    # Try to create one that overlaps
     overlapping_data = {
         "guest_id": sample_reservation_data["guest_id"],
         "unit_id": sample_reservation_data["unit_id"],
@@ -120,7 +120,7 @@ def test_unexpected_error_returns_500_as_json(client, monkeypatch):
         raise RuntimeError("secret detail")
 
     monkeypatch.setattr("app.crud.crud.get_guests", broken)
-    response = TestClient(app, raise_server_exceptions=False).get("/api/v1/guests/")
+    response = TestClient(app, raise_server_exceptions=False, headers=client.headers).get("/api/v1/guests/")
     assert response.status_code == 500
     assert response.json()["error_type"] == "INTERNAL_SERVER_ERROR"
     assert "secret detail" not in response.text

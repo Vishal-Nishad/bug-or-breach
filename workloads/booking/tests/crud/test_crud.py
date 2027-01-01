@@ -5,14 +5,14 @@ from tests.helpers import future
 
 def test_create_guest(db_session, sample_guest_data):
     guest_data = schemas.GuestCreate(**sample_guest_data)
-    guest = crud.create_guest(db=db_session, guest=guest_data)
+    guest = crud.create_guest(db=db_session, guest=guest_data, password_hash="hash")
     assert guest.name == sample_guest_data["name"]
     assert guest.email == sample_guest_data["email"]
     assert guest.phone == sample_guest_data["phone"]
 
 def test_get_guests(db_session, sample_guest_data):
     guest_data = schemas.GuestCreate(**sample_guest_data)
-    crud.create_guest(db=db_session, guest=guest_data)
+    crud.create_guest(db=db_session, guest=guest_data, password_hash="hash")
     
     guests = crud.get_guests(db=db_session)
     assert len(guests) > 0
@@ -50,11 +50,11 @@ def test_get_reservations(db_session, sample_reservation_data):
     assert reservations[0].guest_id == sample_reservation_data["guest_id"]
 
 def test_update_reservation(db_session, sample_reservation_data):
-    # Primero creamos una reserva
+    # First create a reservation
     reservation_data = schemas.ReservationCreate(**sample_reservation_data)
     reservation = crud.create_reservation(db=db_session, reservation=reservation_data)
     
-    # Actualizamos la reserva
+    # Change the reservation
     update_data = schemas.ReservationUpdate(
         check_in_date=future(40),
         check_out_date=future(45)
@@ -68,11 +68,11 @@ def test_update_reservation(db_session, sample_reservation_data):
     assert str(updated_reservation.check_out_date) == future(45)
 
 def test_overlapping_reservation(db_session, sample_reservation_data):
-    # Primero creamos una reserva
+    # First create a reservation
     reservation_data = schemas.ReservationCreate(**sample_reservation_data)
     crud.create_reservation(db=db_session, reservation=reservation_data)
     
-    # Intentamos crear una reserva que se solapa
+    # Try to create one that overlaps
     overlapping_data = schemas.ReservationCreate(
         guest_id=sample_reservation_data["guest_id"],
         unit_id=sample_reservation_data["unit_id"],

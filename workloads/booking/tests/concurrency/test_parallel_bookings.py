@@ -12,12 +12,16 @@ from fastapi.testclient import TestClient
 from sqlalchemy import event, text
 from sqlalchemy.exc import IntegrityError
 
+from app import logins
 from app.crud import crud
 from app.database.database import Base, SessionLocal, engine
 from app.main import app
-from app.models.models import Guest, Reservation, Unit
+from app.models.models import Account, Guest, Reservation, Unit
 from app.utils.cache import redis_client
-from tests.helpers import future
+from tests.helpers import PASSWORD, as_staff, future
+
+
+staff = {}  # the headers of somebody who may do everything
 
 
 @pytest.fixture
@@ -38,17 +42,19 @@ def rooms():
         db.add_all([guest, *units])
         db.commit()
         ids = {"guest_id": guest.id, "unit_ids": [u.id for u in units]}
+        staff.update(as_staff(db))
     yield ids
     clear()
 
 
 def send_in_parallel(requests, resource="reservations"):
-    """Send (method, path, json) requests at the same time and count the status codes."""
+    """Send (method, path, json) requests at the same time and count the status codes. A fourth part is headers."""
     async def run():
         transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
-        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        async with httpx.AsyncClient(transport=transport, base_url="http://test", headers=staff) as client:
             return await asyncio.gather(
-                *(client.request(method, f"/api/v1/{resource}/{path}", json=body) for method, path, body in requests)
+                *(client.request(method, f"/api/v1/{resource}/{path}", json=body, headers=dict(*headers))
+                  for method, path, body, *headers in requests)
             )
 
     return Counter(r.status_code for r in asyncio.run(run()))
@@ -157,7 +163,7 @@ def test_the_database_allows_a_guest_to_arrive_when_another_leaves(rooms):
 
 def test_20_parallel_guests_with_the_same_email(rooms):
     """Checking first and saving after would let several requests pass the check together."""
-    guest = {"name": "New Guest", "email": "new@example.com", "phone": "1234567890"}
+    guest = {"name": "New Guest", "email": "new@example.com", "phone": "1234567890", "password": PASSWORD}
     assert send_in_parallel([("POST", "", guest)] * 20, resource="guests") == {200: 1, 409: 19}
 
 
@@ -173,11 +179,24 @@ def rooms_and_dates():
     return [{"unit": i % 20, "start": 30 + 10 * (i // 20)} for i in range(100)]
 
 
+def sessions():
+    """100 people who are signed in. Each one can log out only once."""
+    with SessionLocal() as db:
+        account = db.query(Account).first().id
+        tokens = [logins.start_session(db, account)[0] for _ in range(100)]
+        db.commit()
+    return [{"Authorization": f"Bearer {token}"} for token in tokens]
+
+
 # 100 requests for each endpoint. None is refused, and none is answered from the cache
 RUSHES = {
     "GET /guests/": lambda rooms: [("GET", "", None)] * 100,
     "POST /guests/": lambda rooms: [
-        ("POST", "", {"name": "New Guest", "email": f"new{i}@example.com", "phone": "1234567890"}) for i in range(100)],
+        ("POST", "", {"name": "New Guest", "email": f"new{i}@example.com", "phone": "1234567890", "password": PASSWORD})
+        for i in range(100)],
+    "POST /sessions/": lambda rooms: [("POST", "", {"email": "new@example.com", "password": PASSWORD})] * 100,
+    "DELETE /sessions/": lambda rooms: [("DELETE", "", None, headers) for headers in sessions()],
+    "POST /staff/": lambda rooms: [("POST", "", {"email": f"new{i}@example.com", "password": PASSWORD}) for i in range(100)],
     "GET /units/": lambda rooms: [("GET", f"?limit={i + 1}", None) for i in range(100)],
     "POST /units/": lambda rooms: [
         ("POST", "", {"name": f"New Room {i}", "description": "Test room", "capacity": 2}) for i in range(100)],
@@ -208,8 +227,10 @@ def slow_database(monkeypatch):
 def test_a_rush_does_not_lock_the_app(rooms, monkeypatch, endpoint):
     """No request may wait for a thread while it keeps a connection. Then nobody can go on."""
     requests = RUSHES[endpoint](rooms)
+    if endpoint == "POST /sessions/":
+        logins.add_staff("new@example.com", PASSWORD)
     with slow_database(monkeypatch):
-        assert send_in_parallel(requests, resource=endpoint.split("/")[1]) == {200: 100}
+        assert send_in_parallel(requests, resource=endpoint.split("/")[1]) == {204 if "DELETE" in endpoint else 200: 100}
 
 
 def test_no_connection_is_kept_while_the_app_asks_redis(rooms, monkeypatch):
@@ -221,7 +242,7 @@ def test_no_connection_is_kept_while_the_app_asks_redis(rooms, monkeypatch):
         return ask_redis(*args, **options)
 
     monkeypatch.setattr(redis_client, "execute_command", look_first)
-    with TestClient(app) as client:
+    with TestClient(app, headers=staff) as client:
         book = [client.post("/api/v1/reservations/", json=booking(rooms), headers={"Idempotency-Key": key}) for key in "ab"]
         read = client.get("/api/v1/units/")
         new_room = client.post("/api/v1/units/", json={"name": "New Room", "description": "Test room", "capacity": 2})

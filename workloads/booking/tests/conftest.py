@@ -16,10 +16,12 @@ if "test" not in (make_url(_test_url).database or ""):
 os.environ["DATABASE_URL"] = _test_url
 os.environ["REDIS_DB"] = os.getenv("TEST_REDIS_DB", "15")
 os.environ["APP_VERSION"] = "v1"
+os.environ.update(STAFF_EMAIL="staff@example.com", STAFF_PASSWORD="only for tests", LOGIN_HASH_KEY="only for tests")
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
+from app import logins
 from app.api import endpoints
 from app.database.database import Base, engine
 from app.logging_config import JsonFormatter
@@ -27,7 +29,7 @@ from app.main import app
 from app.models.models import Guest, Unit
 from app.utils.cache import redis_client
 from app.worker import celery_app
-from tests.helpers import future
+from tests.helpers import PASSWORD, as_staff, future
 
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -71,18 +73,26 @@ def db_session(db_engine):
     connection.close()
 
 @pytest.fixture(scope="function")
-def client(db_session, monkeypatch):
-    """The endpoints open their own sessions. Here these use the connection of the test, so all of it is rolled back."""
-    monkeypatch.setattr(endpoints, "SessionLocal", sessionmaker(autocommit=False, autoflush=False, bind=db_session.get_bind()))
+def nobody(db_session, monkeypatch):
+    """A client without a login. The endpoints open their own sessions. Here these use the connection of the test, so all of
+    it is rolled back."""
+    for module in (endpoints, logins):
+        monkeypatch.setattr(module, "SessionLocal", sessionmaker(autocommit=False, autoflush=False, bind=db_session.get_bind()))
     with TestClient(app) as test_client:
         yield test_client
+
+@pytest.fixture(scope="function")
+def client(nobody, db_session):
+    """A client that is signed in as staff, so it may do everything."""
+    return TestClient(app, headers=as_staff(db_session))
 
 @pytest.fixture
 def sample_guest_data():
     return {
         "name": "Test Guest",
         "email": "test@example.com",
-        "phone": "1234567890"
+        "phone": "1234567890",
+        "password": PASSWORD
     }
 
 @pytest.fixture
@@ -97,7 +107,7 @@ def sample_unit_data():
 @pytest.fixture
 def sample_reservation_data(db_session, sample_guest_data, sample_unit_data):
     # Create guest
-    guest = Guest(**sample_guest_data)
+    guest = Guest(**{name: value for name, value in sample_guest_data.items() if name != "password"})
     db_session.add(guest)
     db_session.commit()
     db_session.refresh(guest)
