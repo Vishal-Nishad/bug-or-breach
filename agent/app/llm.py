@@ -190,7 +190,9 @@ class LLM:
                         raise LimitReached(f"Rate limit reached, free again in {wait:.0f} seconds")
                 elif response.status_code < 500 and _error_code(response) not in BAD_OUTPUT_CODES:
                     # Our request is wrong or too big. Sending it again cannot help.
-                    raise LLMUnavailable(f"{problem}: {response.text[:300]}")
+                    # Its words have the ID of my account in them, and the report of the agent is for many eyes
+                    logger.warning("the provider refused the request (%s): %s", problem, response.text[:300])
+                    raise LLMUnavailable(problem)
             failed += not limited
             if failed == self.settings.max_attempts:
                 kind = BadOutput if any(code in problem for code in BAD_OUTPUT_CODES) else LLMUnavailable

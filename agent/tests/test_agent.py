@@ -23,9 +23,10 @@ def lines(text="Redis get failed", level="WARNING", last="02:58:20"):
     return {"count": 85, "level": level, "version": "v1", "first": "02:50:00", "last": last, "example": text}
 
 
-def server(v1=GOOD, v2=SLOW, logs=([lines()],), broken=(), runbook="Compare v1 and v2 first.", requests=None, counted=None):
+def server(v1=GOOD, v2=SLOW, logs=([lines()],), broken=(), runbook="Compare v1 and v2 first.", requests=None, counted=None,
+           links=None, activity=None, pipeline=None, v2_runs=True, dependencies=None):
     """`logs` has the groups for each search of the logs. The last ones stay. `requests` has 13 numbers, the last one is now,
-    and `counted` remembers who asked for them."""
+    `counted` remembers who asked for them, and also who asked for the `links` of the network, the `activity` or the `pipeline`."""
     mcp, logs = MCPServer("fake"), list(logs)
     look = ToolAnnotations(read_only_hint=True)
 
@@ -34,7 +35,7 @@ def server(v1=GOOD, v2=SLOW, logs=([lines()],), broken=(), runbook="Compare v1 a
         """Compare."""
         if "compare_versions" in broken:
             raise ToolError("Prometheus did not answer")
-        return {"versions": {"v1": {"reachable": True, "now": v1}, "v2": {"reachable": True, "now": v2}}}
+        return {"minutes": minutes, "versions": {"v1": {"reachable": True, "now": v1}, "v2": {"reachable": v2_runs, "now": v2}}}
 
     @mcp.tool(annotations=look)
     async def search_logs(component: str = "booking", minutes: int = 10) -> dict[str, Any]:
@@ -52,6 +53,26 @@ def server(v1=GOOD, v2=SLOW, logs=([lines()],), broken=(), runbook="Compare v1 a
                 raise ToolError("Prometheus did not answer")
             points = [[f"02:{n * 2:02}:00", value] for n, value in enumerate(requests)]
             return {"metric": metric, "minutes": minutes, "seconds_between_points": 150, "series": {"v1": points, "v2": []}, "notes": []}
+
+    if links is not None:
+        @mcp.tool(annotations=look)
+        async def analyze_network(minutes: int = 10) -> dict[str, Any]:
+            """The network."""
+            (counted if counted is not None else []).append({"minutes": minutes})
+            if "analyze_network" in broken:
+                raise ToolError("Prometheus did not answer")
+            return {"minutes": minutes, "links": links, "unknown_destinations": [], "notes": []}
+
+    def gives(answer):
+        """A list has one answer for each call."""
+        async def looks(minutes: int = 5) -> dict[str, Any]:
+            (counted if counted is not None else []).append({"minutes": minutes})
+            return answer.pop(0) if isinstance(answer, list) else answer
+        return looks
+
+    for name, answer in {"get_security_activity": activity, "get_event_pipeline": pipeline, "check_dependencies": dependencies}.items():
+        if answer is not None:
+            mcp.tool(name=name, description="Look.", annotations=look)(gives(answer))
 
     @mcp.tool(annotations=look)
     async def search_runbooks(question: str) -> dict[str, Any]:
@@ -104,10 +125,10 @@ class Script:
         return SimpleNamespace(content=reply if isinstance(reply, str) else json.dumps(reply))
 
 
-def run(llm, mcp=None):
+def run(llm, mcp=None, **options):
     async def go():
         async with Tools(mcp or server()) as tools:
-            return await agent.investigate("booking is slow", llm, tools)
+            return await agent.investigate("booking is slow", llm, tools, **options)
     return asyncio.run(go())
 
 
@@ -407,6 +428,156 @@ def test_an_error_brings_its_runbook_before_a_rush_does():
     state = run(llm, server(v1=FULL, requests=RUSH, logs=[[lines(CRASH, "ERROR")]]))
     assert [(a["for"], a["arguments"]["question"]) for a in state["advice"]] == [("ev_2", CRASH)]
     assert [e.tool for e in state["evidence"]] == ["compare_versions", "search_logs", "query_metric"]
+
+
+# ---------- lost packets make a good release look bad, so the code looks at the network ----------
+
+def link(lost, source="nginx", to="booking-v2"):
+    return {"from": source, "to": to, "port": 8000, "connections_opened": 4, "packets": 900, "sent_again_percent": lost,
+            "open_ms": {"median": 0.1, "p95": 0.4}, "answer_ms": {"median": 205, "p95": 575}}
+
+
+LOSES = says("network", "booking-v2", "escalate", [("ev_1", "v2 p95 is 2006 ms"), ("ev_2", "4.8% of the packets were sent again")])
+
+
+def test_after_a_comparison_the_code_shows_a_bad_connection_and_its_runbook():
+    """Slow code and lost packets look the same in the numbers of the app."""
+    looked, llm = [], Script([ask(COMPARE), DONE], [LOSES])
+    state = run(llm, server(links=[link(0.0, to="booking-v1"), link(4.8)], counted=looked))
+    *_, reply, question, answer, search, guide = llm.seen[1]
+    assert reply["tool_call_id"] == "c0" and looked == [{"minutes": 5}]  # not the 10 of the comparison
+    assert question["tool_calls"][0]["function"]["name"] == "analyze_network"
+    assert json.loads(answer["content"])["evidence_id"] == "ev_2" and len(json.loads(answer["content"])["result"]["links"]) == 2
+    assert [(e.id, e.tool) for e in state["evidence"]] == [("ev_1", "compare_versions"), ("ev_2", "analyze_network")]
+    assert json.loads(search["tool_calls"][0]["function"]["arguments"]) == {"question": agent.LOST}
+    assert "evidence_id" not in json.loads(guide["content"]) and state["advice"][0]["for"] == "ev_2"
+    assert state["tool_calls"] == 1 and state["problems"] == []
+    assert state["diagnosis"]["root_cause"] == "network" and state["proposal"] is None  # a person must look
+
+
+@pytest.mark.parametrize("bad, words", [
+    (link(4.8), agent.LOST),
+    ({**link(0.0, "booking-v1", "redis"), "answer_ms": {"median": 350, "p95": 485}, "own_ms": 0.02}, agent.LATE),
+    ({**link(0.0, "booking-v1", "postgres"), "broken_off": 65}, agent.CUT),
+    ({**link(0.0, "users", "nginx"), "packets": 212, "encryption": {"worked": 0, "failed": {"certificate_expired": 39}}}, agent.NOT_TRUSTED),
+])
+def test_the_code_asks_the_runbooks_about_what_is_wrong_with_the_connection(bad, words):
+    state = run(Script([ask(COMPARE), DONE], [UNKNOWN]), server(links=[link(0.0), bad]))
+    assert [a["arguments"]["question"] for a in state["advice"]] == [words]
+
+
+@pytest.mark.parametrize("links, broken", [([link(0.0)], ()), ([link(4.8)], ["analyze_network"]), (None, ())])
+def test_without_a_bad_connection_the_model_sees_only_its_own_answer(links, broken):
+    """The answer has many numbers, and each one costs tokens again in every later request."""
+    llm = Script([ask(COMPARE), DONE], [says()])
+    state = run(llm, server(links=links, broken=broken))
+    assert llm.seen[1][-1]["tool_call_id"] == "c0" and len(state["evidence"]) == 1 and state["problems"] == []
+
+
+def test_the_network_that_the_model_looked_at_itself_is_not_shown_again():
+    mine, looked = ("analyze_network", {"minutes": 3}), []
+    state = run(Script([ask(mine, COMPARE), DONE], [UNKNOWN]), server(links=[link(4.8)], counted=looked))
+    assert looked == [{"minutes": 3}] and [e.tool for e in state["evidence"]] == ["analyze_network", "compare_versions"]
+
+
+@pytest.mark.parametrize("v2_runs, also_bad, shown", [
+    (True, [], True), (False, [], False), (False, [link(3.1, "booking-v1", "postgres")], True)])
+def test_failed_connections_to_a_program_that_does_not_run_are_no_news(v2_runs, also_bad, shown):
+    """The model would read the runbook about lost packets, while v2 only stops at its start."""
+    state = run(Script([ask(COMPARE), DONE], [UNKNOWN]), server(links=[link(6.2), *also_bad], v2_runs=v2_runs))
+    assert ("analyze_network" in [e.tool for e in state["evidence"]]) is shown and bool(state["advice"]) is shown
+
+
+def test_only_a_comparison_makes_the_code_look_at_the_network():
+    looked = []
+    run(Script([ask(LOGS), DONE], [UNKNOWN]), server(links=[link(4.8)], counted=looked))
+    assert looked == []
+
+
+# ---------- nor do the numbers of the app show attacks and lost events ----------
+
+NOBODY = {"tries": 100, "failed": 4}
+CALM = {"logins": {"now_by_version": {"v1": NOBODY, "v2": NOBODY}, "addresses_with_most_failed_accounts": []},
+        "records_read": {"accounts": []}, "sent_to_unknown_addresses": []}
+STOLEN = {"account_id": 7, "records": 90_000, "requests": 900, "records_usually": 2_000}
+FLOWS = {"answers_now": {"kafka": True, "event-service": True}, "events": {"bookings.events": {"not_read_yet": 0}}, "emails": {"oldest_waits_seconds": 0}}
+
+
+@pytest.mark.parametrize("activity, words, diagnosis", [
+    (CALM | {"logins": CALM["logins"] | {"addresses_with_most_failed_accounts": [{"address": "a1", "failed_accounts": 310}]}},
+     "many accounts are tried", says("attack", "none", "limit_logins", [("ev_2", "310 accounts failed")])),
+    (CALM | {"records_read": {"accounts": [STOLEN]}}, "far more records", says("attack", "none", "suspend_account", [("ev_2", "account 7 read 90000")])),
+    (CALM | {"sent_to_unknown_addresses": [{"from": "booking-v1", "sent_kb": 9000}]}, "unknown address",
+     says("attack", "booking-v1", "block_destination", [("ev_2", "9000 KB")])),
+    (CALM | {"logins": CALM["logins"] | {"now_by_version": {"v1": NOBODY, "v2": {"tries": 14, "failed": 14}}}}, "only one version refuses",
+     says(claims=[("ev_2", "14 of 14 failed")])),
+])
+def test_the_code_shows_unusual_logins_and_data_access(activity, words, diagnosis):
+    llm = Script([ask(COMPARE), DONE], [diagnosis])
+    state = run(llm, server(v2=GOOD, links=[link(0.0)], activity=activity, pipeline=FLOWS))
+    assert [e.tool for e in state["evidence"]] == ["compare_versions", "get_security_activity"] and state["problems"] == []
+    assert words in state["advice"][0]["arguments"]["question"] and state["proposal"]["action"] == diagnosis["action"]
+
+
+@pytest.mark.parametrize("pipeline, words", [
+    (FLOWS | {"answers_now": {"kafka": False}, "emails": {}}, agent.WAITING),
+    (FLOWS | {"events": {"bookings.events": {"not_read_yet": 180}}}, agent.NOT_SAVED),
+    (FLOWS | {"events": {"bookings.events": {"failed": 1}}}, agent.NOT_SAVED),
+])
+def test_the_code_shows_events_that_do_not_arrive(pipeline, words):
+    state = run(Script([ask(COMPARE), DONE], [says("event_pipeline", "kafka", "fix_dependency", [("ev_2", "events wait")])]),
+                server(v2=GOOD, activity=CALM, pipeline=pipeline))
+    assert [e.tool for e in state["evidence"]] == ["compare_versions", "get_event_pipeline"] and state["problems"] == []
+    assert state["advice"][0]["arguments"]["question"] == words
+
+
+def redis(answers):
+    return {"dependencies": {"redis": {"reachable_now": answers}, "postgres": {"reachable_now": True}}}
+
+
+def test_a_dependency_that_is_down_is_not_shown_as_a_bad_network():
+    """The numbers of a recording. Packets to a stopped Redis are sent again too, so the code brought the runbook about lost packets."""
+    llm = Script([ask(COMPARE), DONE], [says("dependency", "redis", "fix_dependency", [("ev_2", "redis does not answer")])])
+    state = run(llm, server(v1=SLOW, links=[link(20.6, "booking-v2", "redis"), link(3.2, "booking-v1", "redis")], dependencies=redis(False)))
+    assert [e.tool for e in state["evidence"]] == ["compare_versions", "check_dependencies"] and state["advice"] == []
+    assert state["problems"] == [] and state["proposal"]["component"] == "redis"
+    assert [e.tool for e in run(Script([ask(COMPARE), DONE], [UNKNOWN]), server(dependencies=redis(True)))["evidence"]] == ["compare_versions"]
+
+
+def test_the_model_learns_that_a_problem_is_over():
+    """Without this, the old answer stays the newest one, and the check refuses "no fault" for ever."""
+    clock = iter(range(0, 1000, 20))  # it asks again after 60 seconds, and stops after 300
+    healthy = says("no_fault", "none", "none", [("ev_3", "both are fast")])
+    state = run(Script([ask(COMPARE), ask(("compare_versions", {"minutes": 4})), DONE], [healthy]),
+                server(v2=GOOD, dependencies=[redis(False), redis(True)]), clock=lambda: float(next(clock)))
+    assert [e.tool for e in state["evidence"]] == ["compare_versions", "check_dependencies"] * 2 and state["problems"] == []
+
+
+def test_the_code_asks_about_a_release_when_only_v2_is_refused():
+    links = [{**link(0.0, "booking-v2", "redis"), "port": 6380, "refused": 167}, link(0.0, "booking-v1", "redis")]
+    state = run(Script([ask(COMPARE), DONE], [UNKNOWN]), server(v2=GOOD, links=links))
+    assert state["advice"][0]["arguments"]["question"] == agent.ONLY_V2
+
+
+def test_two_unusual_answers_get_two_numbers_and_quiet_ones_none():
+    looked, llm = [], Script([ask(COMPARE), DONE], [UNKNOWN])
+    state = run(llm, server(links=[link(4.8)], activity=CALM, pipeline=FLOWS | {"answers_now": {"kafka": False}}, counted=looked))
+    assert [(e.id, e.tool) for e in state["evidence"]] == [("ev_1", "compare_versions"), ("ev_2", "analyze_network"), ("ev_3", "get_event_pipeline")]
+    assert len(looked) == 3 and "get_security_activity" not in json.dumps(llm.seen[1])
+
+
+@pytest.mark.parametrize("asked, looks", [(60, 5), (3, 3), (1, 2)])
+def test_the_code_looks_at_what_happens_now(asked, looks):
+    """In a long period, a new problem disappears between the good minutes. With 10, two recorded incidents were not seen."""
+    looked = []
+    run(Script([ask(("compare_versions", {"minutes": asked})), DONE], [UNKNOWN]), server(activity=CALM, pipeline=FLOWS, counted=looked))
+    assert [q["minutes"] for q in looked] == [looks, looks]
+
+
+def test_a_cause_that_nobody_looked_at_is_left_out_of_the_ruled_out_ones():
+    ruled_out = [{"cause": "attack", "evidence_id": "ev_1"}, {"cause": "traffic", "evidence_id": "ev_1"}]
+    state = run(Script([ask(COMPARE), DONE], [says() | {"ruled_out": ruled_out}]))
+    assert state["diagnosis"]["ruled_out"] == ruled_out[1:] and state["problems"] == []
 
 
 def test_a_tool_server_that_stops_is_an_error_and_not_an_empty_answer():

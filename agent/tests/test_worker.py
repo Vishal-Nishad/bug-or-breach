@@ -56,7 +56,7 @@ class World:
         @mcp.tool(annotations=look)
         async def compare_versions(minutes: int = 3) -> dict[str, Any]:
             """Compare."""
-            return answer("compare_versions", {"versions": {"v1": {"reachable": True, "now": GOOD},
+            return answer("compare_versions", {"minutes": minutes, "versions": {"v1": {"reachable": True, "now": GOOD},
                                                             "v2": {"reachable": True, "now": self.v2}}})
 
         @mcp.tool(annotations=look)
@@ -187,7 +187,7 @@ def test_a_crash_in_the_middle_continues_after_the_last_step(world):
     assert row["status"] == "running" and "out of memory" in row["problem"]
     row, _ = runs(world, llm)
     assert row["status"] == "waiting" and row["problem"] is None
-    assert world.tool_calls == ["compare_versions"]  # not measured twice
+    assert world.tool_calls == ["compare_versions", "check_dependencies"]  # not measured twice
     assert llm.turns == []                           # and not asked twice
 
 

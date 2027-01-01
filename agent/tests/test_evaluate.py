@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from app import agent, evaluate, judge, one_call
-from app.diagnosis import Evidence
+from app.diagnosis import NEEDS, UNUSUAL, Evidence
 from app.evaluate import NotMeasured, PatientLLM, SavedAnswers
 from app.llm import LLM, LLMUnavailable, Settings
 from tests.test_agent import DONE, GOOD, SLOW, ask, server
@@ -129,7 +129,9 @@ def test_one_call_gets_all_measurements_and_the_same_facts(provider, tmp_path):
     assert question["messages"][0]["content"].startswith(agent.FACTS) and agent.DIAGNOSE in text
     assert all(f'"evidence_id":"ev_{n}"' in text for n in range(1, len(one_call.EVERYTHING) + 1))
     assert "tools" not in question and question["response_format"]["type"] == "json_schema"
-    assert not {"search_runbooks"} & {tool for tool, _ in one_call.EVERYTHING}
+    given = {tool for tool, _ in one_call.EVERYTHING}
+    assert "search_runbooks" not in given
+    assert {*NEEDS.values(), *UNUSUAL} <= given  # a cause that it cannot see would make the comparison unfair
 
 
 def test_nobody_checks_the_answer_of_one_call_but_the_table_can_show_it(provider, tmp_path):

@@ -156,6 +156,14 @@ def test_the_reason_is_named_when_every_answer_was_broken(make):
         llm.chat(ASK)
 
 
+def test_the_words_of_the_provider_stay_in_the_log(make, caplog):
+    """They have the ID of the account in them, and the report of the agent is on a page that strangers can see."""
+    error = {"error": {"message": "Request too large in organization `org_123`", "code": "rate_limit_exceeded"}}
+    with pytest.raises(LLMUnavailable) as e:
+        make(httpx.Response(413, json=error)).chat(ASK)
+    assert str(e.value) == "HTTP 413 rate_limit_exceeded" and "org_123" in caplog.text
+
+
 @pytest.mark.parametrize("status", [400, 401, 413])
 def test_does_not_repeat_a_request_that_cannot_work(make, status):
     llm = make(httpx.Response(status, text="refused"))
