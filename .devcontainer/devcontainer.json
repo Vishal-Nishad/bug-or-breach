@@ -1,0 +1,19 @@
+{
+  // GitHub Codespaces: the whole system on a computer of GitHub, for a live demo. See demo/README.md
+  "name": "BugOrBreach live demo",
+  "image": "mcr.microsoft.com/devcontainers/python:3.13-bookworm",
+  "features": { "ghcr.io/devcontainers/features/docker-in-docker:2": { "moby": false } },
+  // With 2 cores, 30 users alone are too much: v1 needed 2 seconds for a page, without any fault
+  "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" },
+  "secrets": {
+    "GROQ_API_KEY": {
+      "description": "A free key for the AI. Use one that is only for the demo",
+      "documentationUrl": "https://console.groq.com/keys"
+    }
+  },
+  "postCreateCommand": "bash demo/start.sh build",
+  // Only this page may be shown to others. Everything else stays inside
+  "forwardPorts": [8100],
+  "portsAttributes": { "8100": { "label": "Live demo", "onAutoForward": "notify" } },
+  "otherPortsAttributes": { "onAutoForward": "ignore" }
+}

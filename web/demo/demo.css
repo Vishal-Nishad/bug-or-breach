@@ -1,0 +1,18 @@
+/* The rest is in src/style.css, the same as on the approval page */
+main.demo { display: block; max-width: 56rem; }
+header a { color: inherit; }
+.now { margin: 1rem 0 1.5rem; }
+.now caption { text-align: left; }
+.now td { font-size: 1.15rem; min-width: 6rem; }
+.faults { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1.25rem; margin: 1rem 0; }
+.faults section { display: flex; flex-direction: column; gap: 0.5rem; }
+.faults h3 { margin: 0; font-size: 0.9rem; color: var(--quiet); font-weight: 600; }
+.faults button { text-align: left; }
+.faults p { grid-column: 1 / -1; }
+.told { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1.25rem; margin: 1rem 0; }
+.told dt { color: var(--quiet); }
+.told dd { margin: 0; }
+.steps { padding-left: 1.5rem; }
+.steps li { overflow-wrap: anywhere; margin-bottom: 0.25rem; }
+@media (max-width: 520px) { .told { grid-template-columns: 1fr; } .told dd { margin-bottom: 0.5rem; } }
+main.demo > button.approve { margin-bottom: 1.25rem; }
