@@ -14,6 +14,13 @@ channels:
     messages:
       bookingCreated: { $ref: "#/components/messages/bookingCreated" }
       bookingChanged: { $ref: "#/components/messages/bookingChanged" }
+  logins:
+    address: security.logins
+    description: >
+      The booking app writes them through its outbox: one event for every try to log in. The key is the hash of the email, so
+      the tries for one account stay in order
+    messages:
+      loginAttempted: { $ref: "#/components/messages/loginAttempted" }
   releases:
     address: releases.events
     description: The canary controller writes them. The key is always `booking`, the service that is released
@@ -37,11 +44,12 @@ channels:
       Messages that the event service could not save. The key and the value are the original ones, byte for byte, and the
       headers say what was wrong. The original message also stays in its own topic. So after a repair, a replay is enough
     parameters:
-      topic: { enum: [bookings.events, releases.events, agent.actions] }
+      topic: { enum: [bookings.events, security.logins, releases.events, agent.actions] }
     messages:
       failed: { $ref: "#/components/messages/failed" }
 operations:
   sendBookings: { action: send, channel: { $ref: "#/channels/bookings" } }
+  sendLogins: { action: send, channel: { $ref: "#/channels/logins" } }
   sendReleases: { action: send, channel: { $ref: "#/channels/releases" } }
   sendActions: { action: send, channel: { $ref: "#/channels/actions" } }
   sendFailed: { action: send, channel: { $ref: "#/channels/failed" } }
@@ -65,6 +73,27 @@ components:
               source: { const: /booking }
               type: { const: bugorbreach.booking.changed.v1 }
               data: { $ref: "#/components/schemas/Booking" }
+    loginAttempted:
+      name: bugorbreach.login.attempted.v1
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              source: { const: /booking }
+              type: { const: bugorbreach.login.attempted.v1 }
+              data:
+                type: object
+                description: >
+                  Somebody tried to log in. The email and the network address are here only as hashes that need a secret key.
+                  So the tries of one account or one address can be counted, and nobody can read who or where it was
+                required: [outcome, account, source, app_version]
+                properties:
+                  outcome: { type: string, enum: [succeeded, failed] }
+                  account: { $ref: "#/components/schemas/Pseudonym" }
+                  account_id: { type: integer, description: Missing if nobody has an account with this email }
+                  source: { $ref: "#/components/schemas/Pseudonym" }
+                  app_version: { type: string, description: The version of the app that answered }
+                additionalProperties: false
     releaseStarted:
       name: bugorbreach.release.started.v1
       payload:
@@ -188,6 +217,7 @@ components:
         datacontenttype: { const: application/json }
         data: { type: object }
       additionalProperties: false
+    Pseudonym: { type: string, pattern: "^[0-9a-f]{16}$" }
     Booking:
       type: object
       description: The whole booking after the change, not only what is different

@@ -1,0 +1,109 @@
+openapi: 3.1.0
+info:
+  title: Event service
+  version: 1.0.0
+  description: >
+    What happened in an incident, read from Kafka. This API can only read. A replay is a command in the container:
+    `docker compose exec event-service /event-service replay <incident id>`
+paths:
+  /v1/incidents:
+    get:
+      summary: The newest incidents
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200": { description: The newest first, content: { application/json: { schema: { $ref: "#/components/schemas/List" } } } }
+        "422": { description: The limit is not allowed }
+        "503": { description: The database does not answer }
+  /v1/incidents/{id}:
+    get:
+      summary: The timeline of one incident
+      description: >
+        Its own events, those of its proposals, and every version start and traffic change from 30 minutes before the alert
+        until the end. Sorted by the time when it happened
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: The timeline, content: { application/json: { schema: { $ref: "#/components/schemas/Timeline" } } } }
+        "404": { description: No event of this incident has arrived }
+        "503": { description: The database does not answer }
+  /v1/logins:
+    get:
+      summary: Who tried to log in, in a period
+      description: >
+        The newest first. `from` belongs to the period and `to` does not. The account and the network address are hashes, so the
+        tries of one account or one address can be counted, and nobody can read who it was
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time }, description: At most 3 hours after from }
+      responses:
+        "200": { description: "At most 20,000", content: { application/json: { schema: { $ref: "#/components/schemas/Logins" } } } }
+        "422": { description: The period is not allowed }
+        "503": { description: The database does not answer }
+components:
+  schemas:
+    Logins:
+      type: object
+      required: [logins, complete]
+      properties:
+        logins:
+          type: array
+          items:
+            type: object
+            required: [at, outcome, account, source, app_version]
+            properties:
+              at: { type: string, format: date-time }
+              outcome: { type: string, enum: [succeeded, failed] }
+              account: { type: string, pattern: "^[0-9a-f]{16}$" }
+              source: { type: string, pattern: "^[0-9a-f]{16}$" }
+              app_version: { type: string }
+            additionalProperties: false
+        complete: { type: boolean, description: "false: there were more, and the oldest are missing" }
+      additionalProperties: false
+    List:
+      type: object
+      required: [incidents]
+      properties:
+        incidents: { type: array, items: { $ref: "#/components/schemas/Incident" } }
+      additionalProperties: false
+    Incident:
+      type: object
+      required: [incident_id, opened_at, closed_at, root_cause, component, action, outcome]
+      properties:
+        incident_id: { type: string, format: uuid }
+        opened_at: { type: string, format: date-time }
+        closed_at: { type: [string, "null"], format: date-time, description: "null: the agent still works on it" }
+        root_cause: { type: [string, "null"] }
+        component: { type: [string, "null"] }
+        action: { type: [string, "null"] }
+        outcome: { type: [string, "null"] }
+    Timeline:
+      allOf:
+        - $ref: "#/components/schemas/Incident"
+        - type: object
+          required: [from, to, events, new_bookings]
+          properties:
+            from: { type: string, format: date-time }
+            to: { type: string, format: date-time }
+            events:
+              type: array
+              items:
+                type: object
+                required: [at, source, type, data]
+                properties:
+                  at: { type: string, format: date-time }
+                  source: { type: string }
+                  type: { type: string, description: One of the types in events.asyncapi.yaml }
+                  data: { type: object }
+                additionalProperties: false
+            new_bookings:
+              type: array
+              description: New bookings per minute and version. A minute without one is not in the list
+              items:
+                type: object
+                required: [minute, v1, v2]
+                properties:
+                  minute: { type: string, format: date-time }
+                  v1: { type: integer }
+                  v2: { type: integer }
+                additionalProperties: false
