@@ -44,7 +44,7 @@ def call(tool, answer=None, traced=True, guides=GUIDES, **arguments):
 
     async def go():
         http = httpx.AsyncClient(transport=httpx.MockTransport(source))
-        sources = Sources("http://prom:9090", "http://loki:3100", "http://controller", http)
+        sources = Sources("http://prom:9090", "http://loki:3100", "http://controller", "http://events", http)
         async with Client(build_server(sources, guides)) as c:
             return await c.call_tool(tool, arguments)
 
