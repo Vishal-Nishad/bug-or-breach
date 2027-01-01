@@ -58,7 +58,7 @@ python evals/run.py
 flowchart LR
     subgraph read["Can only read"]
         direction TB
-        agent["<b>Agent</b><br>LangGraph, LLM"] <--> mcp["<b>MCP server</b><br>6 read-only tools"] <--> data[("Metrics, logs,<br>releases, runbooks")]
+        agent["<b>Agent</b><br>LangGraph, LLM"] <--> mcp["<b>MCP server</b><br>9 read-only tools"] <--> data[("Metrics, logs, packets,<br>logins, events, runbooks")]
     end
     person(["<b>A person</b><br>decides"])
     subgraph act["Can change the system"]
@@ -69,13 +69,27 @@ flowchart LR
     act -. "is measured again" .-> read
 ```
 
-1. **Investigate.** The LLM chooses from 6 tools: compare the two versions, a metric over time, logs, the health of the dependencies, recent changes, and a search in 10 runbooks.
+1. **Investigate.** The LLM chooses from 9 tools: compare the two versions, a metric over time, logs, the health of the dependencies, the network, the logins, the way of the events, recent changes, and a search in 14 runbooks. A bad network and an attack often leave no error in the logs. So code always looks at them too, and the LLM sees the result only if something is unusual.
 2. **Check.** Normal code refuses an answer without evidence, with a number that nobody measured, or with a cause that its evidence cannot show. The agent may try once more. After that, the answer is "unknown", and a person takes over.
 3. **Approve.** A person sees the proposal on a web page, with the measured numbers under each sentence. It expires after 10 minutes.
 4. **Act.** Only now, the approval service tells the controller to move all users back to v1. Every other repair is done by a person.
-5. **Check again.** 2.5 minutes later, the agent measures whether it helped. Code decides that, not the LLM.
+5. **Check again.** 2.5 minutes later, the agent measures whether it helped. After an attack, fast answers prove nothing, so it also counts whether the attack goes on. Code decides that, not the LLM.
 
 The agent saves its state in PostgreSQL after every step, so a restart loses nothing. One incident is one trace in Jaeger: every tool call, every LLM call with its tokens, the wait for the person, and the rollback.
+
+All services also report what they did through Kafka. A [Go service](event-service/README.md) saves each event once and shows an incident as a timeline: the new release, the alert, the diagnosis, the decision, the change of traffic, and the recovery. It can read an old incident again without making a duplicate.
+
+## Bug, bad network or breach?
+
+These three can look the same to a user, and even in the numbers of the app:
+
+- **Packet loss looks like a slow release.** I let 5% of the packets of v2 get lost. Its slowest requests needed 588 ms, and those of v1 only 44. That is exactly how a bad release looks, and a rollback would only hide it. My [network analyzer](network-analyzer/README.md) reads the packets, and shows that 4 to 5% of them are sent again. I compared its numbers with tshark, packet by packet.
+- **An attack looks like a normal day.** Somebody tried 901 stolen passwords in 2 minutes. No request failed on the server, nothing got slow, and there were only 46% more requests. The agent counts the accounts that each address tries: three addresses with about 260 each.
+- **A broken release looks like an attack.** Here, v2 refused right passwords. The difference is who fails: normal people from everywhere, and only on v2.
+
+The agent detects three attack patterns: stolen passwords are tried, a stolen account copies all data, and a server sends data out. That is not a security product. It proposes, and a person closes the account or blocks the address.
+
+*Single runs on my laptop from 31 December 2026, against my own demo with invented people.*
 
 ## Design decisions
 
@@ -92,21 +106,22 @@ The agent saves its state in PostgreSQL after every step, so a restart loses not
 | From the complaint to the proposal | 4 to 12 seconds, plus up to 2 minutes when the free LLM plan makes it wait |
 | Runbook search: the right part is in the first 3 results, for 39 questions that nobody used for tuning | [32 of 39](evals/runbook-search/README.md) |
 | 5 clicks on "approve" at the same moment | 1 rollback, 4 refused |
+| The timeline database is emptied, and all events are read again from Kafka | 12,269 events in 2.8 seconds. The timeline of a real incident is exactly the same as before |
 | 100 bookings for the same room at the same moment | [1 booking, 99 refused](docs/the-load-test-that-lied.md) |
 | A rush of 250 users ends. When is the booking app normal again? | [After 2 seconds. Before my repair, after 117](docs/the-load-test-that-lied.md) |
 
 ## Known limits
 
 - **12 incidents are few**, each ran once, and I know all of them. One incident is 8 points of 100.
-- **The check compares numbers, not words.** The sentence "v2 stayed around 13.78" passed, although v2 had risen from 1.48. So the page shows the measured numbers under each sentence.
-- **The free LLM plan allows 100 requests a day for each model.** When they are used up, the agent says "unknown" and calls a person.
+- **The check compares numbers, not words.** The sentence "v2 stayed around 13.78" passed, although v2 had risen from 1.48. So the page shows the measured numbers under each sentence. 
+- **The free LLM plan allows 200,000 tokens a day for each model.** That is enough for about 15 investigations. When they are used up, the agent says "unknown" and calls a person.
 - **The agent's container is not closed completely.** It needs the internet for the LLM, and that way it also reaches the open ports of the same computer. There, only the missing token stops it.
-- **Attacks and network faults are not built yet.** Today it finds bugs, not breaches.
-- **It is not ready for the internet.** It runs on one computer, and the booking app has no login.
+- **I made the attacks myself**, one of each kind. I cannot say how often there would be a false alarm in a real company.
+- **It is not ready for the internet.** It runs on one computer, and the limit for logins is off until a person switches it on, because the agent needs an attack to find.
 
 ## Run it
 
-You need Docker Desktop, Python 3.10 or newer, and a free [Groq key](https://console.groq.com/keys). Everything together uses about 3 GB of memory and more than 10 GB of disk space. I tested these steps on Windows 11, in a fresh copy of this repository.
+You need Docker Desktop, Python 3.10 or newer, and a free [Groq key](https://console.groq.com/keys). Everything together needs 4 processor cores, about 4 GB of memory and more than 10 GB of disk space. I tested these steps on Windows 11, in a fresh copy of this repository. On Linux, I tested the [live demo](demo/README.md), which sets everything up with one command.
 
 ```powershell
 git clone https://github.com/Vishal-Nishad/bug-or-breach.git
@@ -145,18 +160,19 @@ Open http://localhost:8098, log in as `approver` with the `APPROVER_PASSWORD` fr
 |---|---|
 | Approve or refuse | http://localhost:8098 |
 | Traces of the agent | http://localhost:16686 |
+| All incidents, and [the timeline of each](event-service/README.md#see-an-incident) | http://localhost:8099/v1/incidents |
 | v1 and v2 side by side in Grafana, as `admin` with the `GF_SECURITY_ADMIN_PASSWORD` | http://localhost:3001/d/booking-versions |
 | API of the booking app | http://localhost:8080/docs |
 
 `docker compose down` stops everything and keeps the data.
 
-**Tests.** There are more than 600, and none of them calls a real LLM. They run in the containers. The same command works for `mcp-server`, `approval-service` and `app`:
+**Tests.** There are more than 1,000, and none of them calls a real LLM. They run in the containers. The same command works for `mcp-server`, `approval-service` and `app`:
 
 ```powershell
 docker compose exec -T agent python -m pytest -q
 ```
 
-The page is tested each time its image is built, and the [controller](controller/README.md#tests) has its own command. This one checks the whole running system, from a booking to an approved rollback, without an LLM:
+The page is tested each time its image is built, and the two Go services, [controller](controller/README.md#tests) and [event-service](event-service/README.md#tests), have their own commands. This one checks the whole running system without an LLM, from a booking to an approved rollback and its timeline:
 
 ```powershell
 pip install jsonschema pyyaml
@@ -170,23 +186,25 @@ python scripts/smoke_test.py
 | Folder | What it is | Status |
 |---|---|---|
 | [agent](agent/README.md) | The investigation, the pause for a person, and the check afterwards | Works |
-| [mcp-server](mcp-server/README.md) | The 6 read-only tools and the runbook search | Works |
-| [runbooks](runbooks/README.md) | 10 guides, written from failures that I really caused | Works |
+| [mcp-server](mcp-server/README.md) | The 9 read-only tools and the runbook search | Works |
+| [runbooks](runbooks/README.md) | 14 guides, written from failures that I really caused | Works |
 | [approval-service](approval-service/README.md) | The only service that may act on a proposal | Works |
 | [controller](controller/README.md) | Moves the users between v1 and v2, in Go | Works |
-| [web](web/README.md) | The page where a person decides | Works |
-| [chaos](chaos/README.md) | Breaks the system on purpose | 10 faults and a rush |
+| [web](web/README.md) | The page where a person decides, the page of the live demo, and a public page with three recorded incidents | Works |
+| [event-service](event-service/README.md) | Saves the events of all services, shows the timeline of an incident, and reads old events again, in Go | Works |
+| [chaos](chaos/README.md) | Breaks the system on purpose, and attacks it | 22 faults and attacks, and a rush |
+| [demo](demo/README.md) | One page with buttons to break the real system, for a GitHub Codespace | Works in a container like a Codespace. Not yet tried in a real one |
 | [evals](evals/README.md) | Measures how often the agent is right, with recorded incidents | 12 of 36 incidents |
 | [contracts](contracts/README.md) | The formats that the services share | Grows with them |
 | [workloads/booking](workloads/booking/README.md) | The demo app. The agent is the product, not this | Works |
 | [infra](infra) | Nginx, databases, metrics, logs and traces | Works |
-| [event-service](event-service/README.md), [network-analyzer](network-analyzer/README.md), [analytics](analytics/README.md) | Reads the Kafka events in Go, packet analysis, dbt models | Not started |
+| [network-analyzer](network-analyzer/README.md) | Reads the packets between the services, and tells a bad network from slow code | Works |
+| [analytics](analytics/README.md) | dbt models | Not started |
 
 ## Next
 
-1. **Events.** The booking app and the controller already write to Kafka. A Go service will read these events and replay an incident.
-2. **Breaches.** Packet loss, account takeover and data theft, and a broken release that only looks like an attack.
-3. **The final test.** 24 more incidents, 12 of them hidden until the last run, and each one three times. Then a public benchmark.
-4. **A sandbox** in the browser, where anyone can break their own copy.
+1. **The public page goes online.** It is built, with three recorded incidents, so that nobody has to install anything to see the agent work.
+2. **The final test.** 12 more incidents that stay hidden until the last run, and each one three times. Then a public benchmark.
+3. **A sandbox** in the browser, where anyone can break their own copy.
 
 Built by [Vishal Nishad](https://github.com/Vishal-Nishad).

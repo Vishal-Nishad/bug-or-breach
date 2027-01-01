@@ -4,7 +4,8 @@ How often is the agent right, and what does it do when it is wrong?
 
 | Folder or file | Measures |
 |---|---|
-| [results.md](results.md) | Does the agent find the right cause of 12 recorded incidents? |
+| [results.md](results.md) | Does the agent find the right cause of 24 recorded incidents? |
+| `check_evidence.py` | Does the evidence check stop wrong answers, and accept the right ones? Without an LLM |
 | [runbook-search](runbook-search/README.md) | Does the search find the right guide? |
 
 ## Print the table of results
@@ -17,9 +18,11 @@ python evals/run.py
 
 ## How it works
 
-1. **Record.** `record.py` starts a private copy of the whole system with empty data, sends normal traffic for 12 minutes, breaks one thing, and waits 4 more minutes. Then it saves what Prometheus, Loki and the controller answer, and deletes the copy.
-2. **Investigate.** The agent gets each incident with the same sentence: "Users say that booking has problems in the last few minutes." Its tools are the real ones. They only read from the recording.
+1. **Record.** `record.py` starts a private copy of the whole system with empty data, sends normal traffic for 12 minutes, breaks one thing, and waits 4 more minutes. Then it saves what Prometheus, Loki, the controller and the event service answer, and deletes the copy.
+2. **Investigate.** The agent gets each incident with the same sentence: "Users say that booking has problems in the last few minutes." Its tools are the real ones. They only read from the recording. Before a recording is saved, 61 questions are asked to the running system and to the recording, and all answers must be the same.
 3. **Compare.** `score.py` compares the answer with the right one in [incidents.json](incidents.json). This is plain code. The container of the agent cannot see that file, and it knows an incident only as `s01`.
+
+The incidents are bad releases, broken dependencies, a rush of users, bad networks, attacks, and cases that only look like one of these. Some have two right names for the cause. If Kafka is down, then "a dependency fails" and "the events wait" are both true.
 
 Three systems get the same incidents, because a number means nothing alone:
 
@@ -58,9 +61,25 @@ Three systems get the same incidents, because a number means nothing alone:
 - An LLM does not always give the same answer. The final test runs three times.
 - Every incident is one that I caused, in my own system.
 
+## Every possible answer
+
+The saved answers of a model show only the mistakes that this model made. But an answer has only a cause, a part and an action, so all of them can be tried:
+
+```powershell
+python evals/check_evidence.py
+```
+
+For each incident, the evidence check gets every combination, with all measurements as its proof. That is the best case for a wrong answer. The command fails if the check refuses the right answer, or if it lets a wrong one through that asks a person to do something. It needs no LLM, and the CI runs it.
+
+It does this with measurements of 3 and of 5 minutes, because the agent chooses the period itself.
+
+It found eight holes that no model had shown me. One of them: only RabbitMQ was down, and "repair Kafka" passed. All eight are closed. It also found a mistake in an incident. A fault did not work any more, so the recording showed a healthy system.
+
+This is not a proof for new incidents. It shows only that no wrong answer passes for these 24.
+
 ## Is the judge right?
 
-An AI assistant, Claude, read 143 claims next to their measurements. It wrote down a verdict and a reason for each one before it looked at the verdicts of the judge. They are in [judge-labels.json](judge-labels.json). No person has checked them yet, so this compares two models, not a model with a person.
+An AI assistant, Claude, read 143 claims of the evaluation of 29 December, with 12 incidents, next to their measurements. It wrote down a verdict and a reason for each one before it looked at the verdicts of the judge. They are in [judge-labels.json](judge-labels.json). No person has checked them yet, so this compares two models, not a model with a person.
 
 | The judge agrees with these labels | Claims with support | Claims without support |
 |---|---|---|

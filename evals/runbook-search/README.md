@@ -1,6 +1,6 @@
 # How good is the runbook search?
 
-The agent searches 10 guides, split into 50 parts, and reads the best 3. This measures the search alone, without the agent. If the right part is not found, no prompt can repair that.
+The agent searches 14 guides, split into 70 parts, and reads the best 3. This measures the search alone, without the agent. If the right part is not found, no prompt can repair that.
 
 ## Result, 25 December 2026
 
@@ -16,7 +16,9 @@ Of the 10 questions that are written like the agent's own, all 10 found the righ
 
 With so few questions, a difference of two or three proves nothing.
 
-Later on the same day I changed some guides, and not because of these questions. I repaired the booking app, so it behaves differently in a rush and with a lock. And one guide got a missing error text, which I found with the error texts below. With the guides of today the same questions give 33 and 36 of 39.
+Since then I changed some guides, and not because of these questions. I repaired the booking app twice: it behaves differently in a rush and with a lock, and a booking no longer fails when RabbitMQ is down. One guide got a missing error text, which I found with the error texts below. And two guides said something wrong about a release with a wrong address for Redis, which [the evaluation of the agent](../README.md) showed. With the guides of 29 December the same questions give 34 and 37 of 39.
+
+**More guides make it harder.** On 31 December I added 4 guides: network, failed logins, data theft and events that are not saved. With all 14, the same 39 questions give 32 for the right part and 36 for the right runbook. No question is about the new guides, so they can only get in the way here.
 
 ## The same with real error texts
 
@@ -32,6 +34,8 @@ I wrote the guides after the same faults. So this shows that the search works wi
 
 Four of the lines, with `QueuePool limit`, came from a rush. Since I repaired the app, a rush no longer causes them, but a lock in Postgres does. So their right part is now in the guide for locks.
 
+Four other lines came from RabbitMQ. Since 28 December the booking app saves its emails in the database first, and no longer logs an error when RabbitMQ is down. So I took these lines out. The other 29 still find their right part in the first 3, all of them.
+
 ## The questions
 
 | File | Written by | Used for |
@@ -42,7 +46,7 @@ Four of the lines, with `QueuePool limit`, came from a rush. Since I repaired th
 
 On my own questions the search found 44 of 47. On the others it found 32 of 39. So a score on questions that were used for tuning looks better than it is.
 
-One of my own questions described how the app locked up in a rush. That no longer happens, so I replaced it. With the guides of today my questions give 42 of 47.
+One of my own questions described how the app locked up in a rush. That no longer happens, so I replaced it. With the guides of 29 December my questions give 43 of 47. For the 4 new guides I added 17 questions, and 3 old ones that no guide answered now have an answer. So with the 14 guides of today it is 59 of 67. The log lines still give 28 of 28.
 
 I chose the right parts for each question by reading the guides, before the first search.
 
