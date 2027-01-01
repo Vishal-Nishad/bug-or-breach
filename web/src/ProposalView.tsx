@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, ApiError, type Proposal, type Status } from "./api";
+import { ApiError, type Proposal, type Status } from "./api";
 import { Evidence } from "./Evidence";
 
 export const STATUS: Record<Status, string> = {
@@ -32,9 +32,15 @@ export function timeLeft(expires: string, now: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-type Props = { proposal: Proposal; now: number; csrf: string; onChange: () => void };
+// `decide` throws an error with a sentence for the person. Without `askReason`, nobody can type anything
+type Props = {
+  proposal: Proposal;
+  now: number;
+  decide: (decision: "approve" | "refuse", reason: string) => Promise<unknown>;
+  askReason?: boolean;
+};
 
-export function ProposalView({ proposal, now, csrf, onChange }: Props) {
+export function ProposalView({ proposal, now, decide, askReason }: Props) {
   const { diagnosis } = proposal;
   return (
     <article>
@@ -45,7 +51,7 @@ export function ProposalView({ proposal, now, csrf, onChange }: Props) {
       </p>
 
       {proposal.status === "waiting" ? (
-        <Decide proposal={proposal} now={now} csrf={csrf} onChange={onChange} />
+        <Decide proposal={proposal} now={now} decide={decide} askReason={askReason} />
       ) : (
         <p className="result">{proposal.result ?? proposal.effect}</p>
       )}
@@ -97,36 +103,37 @@ export function ProposalView({ proposal, now, csrf, onChange }: Props) {
   );
 }
 
-function Decide({ proposal, now, csrf, onChange }: Props) {
+function Decide({ proposal, now, decide, askReason }: Props) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
 
-  async function decide(decision: "approve" | "refuse") {
+  async function click(decision: "approve" | "refuse") {
     setBusy(true);
     setProblem("");
     try {
-      await api.decide(proposal.proposal_id, decision, reason, csrf);
+      await decide(decision, reason);
     } catch (e) {
       setProblem(e instanceof ApiError ? e.message : "Something went wrong.");
     } finally {
       setBusy(false);
-      onChange(); // also after an error: somebody else may have decided
     }
   }
 
   return (
     <section className="decide" aria-label="Your decision">
       <p>If you approve: <strong>{proposal.effect}</strong></p>
-      <label>
-        Reason (optional)
-        <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
-      </label>
+      {askReason && (
+        <label>
+          Reason (optional)
+          <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+        </label>
+      )}
       <div className="buttons">
-        <button className="approve" disabled={busy} onClick={() => decide("approve")}>
+        <button className="approve" disabled={busy} onClick={() => click("approve")}>
           {busy ? "Working…" : `Approve ${words(proposal.diagnosis.action)}`}
         </button>
-        <button disabled={busy} onClick={() => decide("refuse")}>Refuse</button>
+        <button disabled={busy} onClick={() => click("refuse")}>Refuse</button>
         <span className="quiet">Expires in {timeLeft(proposal.expires_at, now)}</span>
       </div>
       {problem && <p role="alert">{problem}</p>}

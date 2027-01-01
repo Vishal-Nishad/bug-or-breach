@@ -85,7 +85,15 @@ function Proposals({ session, onLogOut }: { session: Session; onLogOut: () => vo
           ))}
         </nav>
         {shown && (
-          <ProposalView key={shown.proposal_id} proposal={shown} now={now} csrf={session.csrf_token} onChange={refresh} />
+          <ProposalView
+            key={shown.proposal_id}
+            proposal={shown}
+            now={now}
+            askReason
+            decide={(decision, reason) =>
+              // refresh also after an error: somebody else may have decided
+              api.decide(shown.proposal_id, decision, reason, session.csrf_token).finally(refresh)}
+          />
         )}
         {proposals?.length === 0 && <p className="quiet">Nothing to decide. New proposals appear here by themselves.</p>}
       </main>
