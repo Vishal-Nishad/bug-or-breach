@@ -17,7 +17,9 @@ Redis keeps a copy of the room list for 60 seconds, and remembers requests that 
 ## Easy to confuse with
 
 - **A slow release of v2.** Then v1 stays fast, and nothing in the log is about Redis.
+- **A release of v2 with a wrong address for Redis.** Then only v2 is slow, and only v2 logs these lines, with an address other than `redis:6379`. v1 uses the same Redis and stays fast. So Redis is fine, and v2 is the problem.
 - **A lock in Postgres.** Then bookings hang for a minute, but the room list is fast.
+- **A slow way to Redis.** Then nothing in the log is about Redis, and Redis itself needs less than 1 ms, but its answers take much longer to arrive. See [the guide for the network](network.md).
 - **An outage that is over.** The warnings stay in the log. Compare the time of the last one with now.
 
 ## Repair

@@ -7,7 +7,7 @@ Every request of a user goes through Nginx before it reaches v1 or v2.
 - **HTTP 502:** Nginx found no version that answers.
 - **HTTP 504:** the app needed more than 60 seconds.
 - **HTTP 429:** one client sent more than 10 requests in a second. Nginx keeps no reserve, so even two requests at the same moment are too many.
-- **A warning in the browser** that the connection is not private: the certificate is too old, or nobody trusts it.
+- **A warning in the browser** that the connection is not private: the certificate is too old, or nobody trusts it. Nobody gets in over HTTPS then, and the network numbers count `certificate_expired`.
 - The numbers of v1 and v2 look normal, because refused requests never reach them.
 
 ## Confirm
@@ -21,7 +21,8 @@ Every request of a user goes through Nginx before it reaches v1 or v2.
    | `upstream timed out` | 504 |
 
 2. Ask v1 without Nginx: `curl.exe http://localhost:8080/api/v1/units/`
-3. See when the certificate ends: `(Get-PfxCertificate infra\nginx\certs\booking.crt).NotAfter`
+3. Ask like a browser that trusts our certificate: `curl.exe --ssl-no-revoke --cacert infra\nginx\certs\booking.crt https://localhost/`. It must answer with a welcome, and not with an error about the certificate.
+4. See when the certificate in the folder ends: `(Get-PfxCertificate infra\nginx\certs\booking.crt).NotAfter`
 
 ## Easy to confuse with
 
@@ -34,9 +35,9 @@ Every request of a user goes through Nginx before it reaches v1 or v2.
 - **502, and v1 or v2 is stopped:** `docker compose up -d app app-v2`
 - **504:** find out why the app is slow. A restart of Nginx does not help.
 - **429 for a real user:** allow short peaks in `infra/nginx/nginx.conf` with `limit_req zone=api_limit burst=20 nodelay;`, then load the file again.
-- **Certificate:** `.\scripts\generate-dev-certs.ps1`, then load it again.
+- **Certificate:** `.\scripts\generate-dev-certs.ps1` makes a new one. Nginx loads it by itself within some seconds.
 
-Nginx reads its files only when you tell it: `docker compose exec -T nginx nginx -t`, and if that says "successful", `docker compose exec -T nginx nginx -s reload`. Users notice nothing.
+Nginx reads `nginx.conf` only when you tell it: `docker compose exec -T nginx nginx -t`, and if that says "successful", `docker compose exec -T nginx nginx -s reload`. Users notice nothing.
 
 ## After the repair
 

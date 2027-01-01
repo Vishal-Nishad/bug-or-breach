@@ -16,7 +16,8 @@ Postgres holds all rooms, guests and bookings. Without it, v1 and v2 can answer 
 ## Easy to confuse with
 
 - **Postgres has no free connections.** Then it runs and is healthy, and its log says `too many clients already`.
-- **RabbitMQ is down.** Then only booking fails. Reading still works.
+- **Connections to Postgres break off on the way.** Then only some requests fail, the booking log ends with `server closed the connection unexpectedly`, and Postgres is healthy. See [the guide for the network](network.md).
+- **Kafka or RabbitMQ is down.** Then every page works, and only emails and events are late.
 - **Nginx has no version to send to.** Then users see HTTP 502, not 500, and the booking log has no new lines at all.
 
 ## Repair

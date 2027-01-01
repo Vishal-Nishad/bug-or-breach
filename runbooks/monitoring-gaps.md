@@ -4,7 +4,7 @@ Prometheus asks every part for its numbers. The exporters answer for Redis and P
 
 ## Signs
 
-- There is no number at all for v1, v2, Redis, Postgres or RabbitMQ, or the graphs in Grafana are empty.
+- There is no number at all for v1, v2, Redis, Postgres, RabbitMQ or Kafka, or the graphs in Grafana are empty.
 - No log lines arrive from v1, v2 or Nginx, although users send requests.
 - Nothing can be said about the system then. It may be healthy or broken.
 

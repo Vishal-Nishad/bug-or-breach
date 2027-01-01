@@ -5,7 +5,7 @@ An alert can be wrong, or the problem is already over. This guide helps you to b
 ## Signs
 
 - v1 and v2 are fast and have almost no server errors.
-- Redis, Postgres and RabbitMQ answer, and nothing waits for a lock or in a queue.
+- Redis, Postgres, RabbitMQ and Kafka answer, and nothing waits for a lock or in a queue.
 - The booking log has no new warnings.
 
 ## Confirm
