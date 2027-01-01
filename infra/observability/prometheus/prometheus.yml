@@ -35,6 +35,21 @@ scrape_configs:
     static_configs:
       - targets: ['kafka-exporter:9308']
 
+  # How many events it saved, had already, or could not save
+  - job_name: 'event-service'
+    static_configs:
+      - targets: ['event-service:8000']
+
+  # How many events of the agent and the approval service still wait in their outbox
+  - job_name: 'relays'
+    static_configs:
+      - targets: ['agent-relay:8000', 'approval-relay:8000']
+
+  # Connections, lost packets and times of the network, for the analyze_network tool
+  - job_name: 'network'
+    static_configs:
+      - targets: ['network-analyzer:8000']
+
   # How many messages of the booking app still wait in its outbox
   - job_name: 'outbox'
     static_configs:

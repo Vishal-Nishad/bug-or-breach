@@ -7,7 +7,15 @@ discovery.docker "project" {
 
   filter {
     name   = "label"
-    values = ["com.docker.compose.project=bug-or-breach"]
+    values = ["com.docker.compose.project=" + sys.env("PROJECT")]
+  }
+
+  // This and "labeldrop" below keep the place in the log where Alloy stopped reading. Without them, it forgets the place when
+  // a container stops or gets another address, and sends the whole log again. Loki then counts every line twice, and in a
+  // crash loop many times. https://github.com/grafana/alloy/issues/7036
+  filter {
+    name   = "status"
+    values = ["created", "running", "restarting", "paused", "exited"]
   }
 }
 
@@ -16,13 +24,18 @@ discovery.relabel "project" {
 
   rule {
     source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
-    regex         = "app|app-v2|nginx|postgres|redis|rabbitmq"
+    regex         = "app|app-v2|nginx|postgres|redis|rabbitmq|event-service"
     action        = "keep"
   }
 
   rule {
     source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
     target_label  = "service"
+  }
+
+  rule {
+    action = "labeldrop"
+    regex  = "__address__|__meta_docker_network_.+|__meta_docker_port_.+"
   }
 }
 
