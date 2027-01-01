@@ -19,13 +19,16 @@ from langgraph.types import interrupt
 
 from app import tracing
 from app.approvals import NotAccepted
-from app.diagnosis import MIN_REQUESTS, failing, numbers
+from app.diagnosis import MIN_REQUESTS, PIPELINE, SECURITY, Evidence, attacks, failing, newest_of, numbers, stuck_events
 
 MAX_EVIDENCE_AGE_SECONDS = 600  # after a long stop, the evidence may describe a system that no longer exists
 WINDOW_MINUTES = 2              # the shortest period that the tools can measure
 FIRST_LOOK_SECONDS = 150        # sooner, the measured period would still contain the time before the action
 NEXT_LOOK_SECONDS = 60
 MAX_LOOKS = {"done": 5, "by_hand": 30}  # a person needs time for a repair
+# Users do not notice these, so fast answers do not show that they are over. These tools do
+UNNOTICED = {"attack": (SECURITY, PIPELINE), "event_pipeline": (PIPELINE,)}
+LEFT_OF_ATTACK = 0.1      # a limit for logins lets a few tries through
 STILL_OPEN = ("waiting", "acting")      # the approval service has no final answer yet
 
 
@@ -61,7 +64,7 @@ def add_steps(graph, tools, approvals, on_step) -> None:
         return {}
 
     async def look(state) -> dict:
-        recovered, why = await measure(tools, state["diagnosis"]["component"])
+        recovered, why = await measure(tools, state["diagnosis"], state["evidence"])
         tracing.note(recovered={True: "yes", False: "no", None: "not_measured"}[recovered])
         on_step(f"look {len(state.get('looks') or []) + 1}: "
                 f"{ {True: 'recovered', False: 'not yet', None: 'not measured'}[recovered]}. {why}")
@@ -98,16 +101,44 @@ def add_steps(graph, tools, approvals, on_step) -> None:
     graph.add_edge("report", END)
 
 
-async def measure(tools, component: str) -> tuple[bool | None, str]:
+async def measure(tools, diagnosis: dict, evidence: list[Evidence]) -> tuple[bool | None, str]:
     """Did the system recover? None means that it could not be measured, which is never a yes."""
     results = {}
-    for name, minutes in (("compare_versions", WINDOW_MINUTES), ("get_deployments", 5),
-                          ("check_dependencies", WINDOW_MINUTES)):
+    unnoticed = UNNOTICED.get(diagnosis["root_cause"], ())
+    for name, minutes in (("compare_versions", WINDOW_MINUTES), ("get_deployments", 5), ("check_dependencies", WINDOW_MINUTES),
+                          *((name, WINDOW_MINUTES) for name in unnoticed)):
         results[name], error = await tools.call(name, {"minutes": minutes})
         if error:
             return None, f"{name} failed: {error}"
-    return judge(component, results["compare_versions"]["versions"], results["get_deployments"]["v2_percent_now"],
-                 results["check_dependencies"]["dependencies"])
+    users, why = judge(diagnosis["component"], results["compare_versions"]["versions"], results["get_deployments"]["v2_percent_now"],
+                       results["check_dependencies"]["dependencies"])
+    if not unnoticed:
+        return users, why
+    over, about_it = is_over(diagnosis, evidence, {name: Evidence(name, name, {}, results[name]) for name in unnoticed})
+    return False if False in (users, over) else None if None in (users, over) else True, f"{about_it} {why}"
+
+
+def is_over(diagnosis: dict, evidence: list[Evidence], now: dict[str, Evidence]) -> tuple[bool | None, str]:
+    """The attack, or the events that wait: what nobody notices who only uses the system."""
+    action, stuck = diagnosis["action"], stuck_events(now[PIPELINE])
+    if diagnosis["root_cause"] == "event_pipeline":
+        return not stuck, f"Still stuck: {', '.join(stuck)}." if stuck else "No event or email waits."
+    still = attacks(now[SECURITY]).get(action)
+    if action == "suspend_account":
+        return not still, f"Account {still[0]['account_id']} still reads far more than usual." if still else "No account reads far more than usual."
+    if action == "block_destination":
+        return not still, f"{still[0]['from']} still sends data to an unknown address." if still else "No data goes to an unknown address."
+    if {"outbox-relay", "kafka", "event-service", "logins"} & set(stuck):
+        return None, "The events about logins are late, so nobody can count the tries."
+    before = newest_of(SECURITY, [e for e in evidence if action in attacks(e)])
+    then, left = _accounts_a_minute(before), _accounts_a_minute(now[SECURITY])
+    return (not still or left <= LEFT_OF_ATTACK * then,
+            f"One address fails on up to {left:.0f} accounts a minute, {then:.0f} before.")
+
+
+def _accounts_a_minute(activity: Evidence) -> float:
+    failed = [a["failed_accounts"] for a in activity.result["logins"]["addresses_with_most_failed_accounts"]]
+    return max(failed, default=0) / activity.result["minutes"]
 
 
 def judge(component: str, versions: dict, v2_percent: int, dependencies: dict) -> tuple[bool | None, str]:

@@ -1,12 +1,14 @@
 """Did it help? And the client of the approval service. No LLM, no database, no Docker."""
+import asyncio
 import json
 
 import httpx
 import pytest
 
-from app.after_proposal import judge, write_report
+from app.after_proposal import judge, measure, write_report
 from app.approvals import Approvals, ApprovalsDown, NotAccepted
-from app.diagnosis import Evidence
+from app.diagnosis import PIPELINE, SECURITY, Evidence
+from tests.test_diagnosis import LEAK, NO_KAFKA, QUIET, THEFT, activity, is_attack, late, pipeline, tries
 
 
 def version(p95=43, errors=0.0, requests=500, reachable=True):
@@ -33,6 +35,61 @@ def deps(**state):
 def test_only_numbers_say_that_it_recovered(component, v1, v2, v2_percent, dependencies, recovered):
     answer, why = judge(component, {"v1": v1, "v2": v2}, v2_percent, dependencies)
     assert answer is recovered, why
+
+
+class Healthy:
+    """Every version is fast and without errors, as in every attack. Only what the two other tools say is different."""
+
+    def __init__(self, security=QUIET, events=pipeline()):
+        self.results = {
+            "compare_versions": {"versions": {"v1": version(), "v2": version()}}, "get_deployments": {"v2_percent_now": 10},
+            "check_dependencies": {"dependencies": deps(kafka=True)}, SECURITY: security and security.result, PIPELINE: events and events.result}
+
+    async def call(self, name, arguments):
+        result = self.results[name]
+        return (result | {"minutes": arguments["minutes"]}, None) if result else (None, "the event service did not answer")
+
+
+def minute(failed):
+    """Two minutes in which one address fails on `failed` accounts a minute."""
+    return activity(addresses=((2 * failed, 2 * failed, 0), (1, 2, 1)))
+
+
+ATTACK = activity(addresses=((750, 800, 9), (745, 800, 8), (740, 800, 8)), v1=tries(2300, 2200), v2=tries(240, 230))  # 5 minutes
+
+
+@pytest.mark.parametrize("action, before, security, events, recovered, says", [
+    ("limit_logins", ATTACK, minute(150), pipeline(), False, "One address fails on up to 150 accounts a minute, 150 before."),
+    ("limit_logins", ATTACK, minute(6), pipeline(), True, "One address fails on up to 6 accounts a minute, 150 before."),  # what the limit lets through
+    ("limit_logins", ATTACK, QUIET, pipeline(), True, "a minute, 150 before"),
+    ("limit_logins", ATTACK, QUIET, NO_KAFKA, None, "events about logins are late"),  # no tries are seen, because nobody counts them
+    ("limit_logins", ATTACK, QUIET, pipeline(logins={"oldest_waits_seconds": 90}), None, "events about logins are late"),
+    ("limit_logins", ATTACK, None, pipeline(), None, "did not answer"),
+    ("suspend_account", THEFT, THEFT, pipeline(), False, "Account 7 still reads far more than usual."),
+    ("suspend_account", THEFT, QUIET, NO_KAFKA, True, "No account reads far more than usual."),       # this number does not come from Kafka
+    ("block_destination", LEAK, LEAK, pipeline(), False, "booking-v1 still sends data to an unknown address."),
+    ("block_destination", LEAK, QUIET, pipeline(), True, "No data goes to an unknown address."),
+])
+def test_an_attack_is_over_only_if_the_attack_is_over(action, before, security, events, recovered, says):
+    """Nobody notices an attack: nothing is slow and nothing fails. So fast answers do not show that the action helped."""
+    component = "booking-v1" if action == "block_destination" else "none"
+    answer, why = asyncio.run(measure(Healthy(security, events), is_attack(action, component), [before]))
+    assert answer is recovered, why
+    assert says in why
+
+
+@pytest.mark.parametrize("events, recovered, says", [
+    (pipeline(), True, "No event or email waits."), (NO_KAFKA, False, "Still stuck: kafka, bookings."), (None, None, "did not answer")])
+def test_events_must_move_again(events, recovered, says):
+    answer, why = asyncio.run(measure(Healthy(events=events), late("kafka"), [NO_KAFKA]))
+    assert answer is recovered, why
+    assert says in why
+
+
+def test_an_attack_that_is_over_is_not_enough_if_users_wait():
+    world = Healthy()
+    world.results["compare_versions"]["versions"]["v1"] = version(p95=2006)
+    assert asyncio.run(measure(world, is_attack("limit_logins"), [ATTACK]))[0] is False
 
 
 def test_the_report_names_the_runbooks_that_were_read():
