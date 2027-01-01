@@ -1,0 +1,152 @@
+{
+ "id": "b101cb8f-30c2-4b8a-afe6-911b8295518c",
+ "alert": "Users say that booking is slow",
+ "model": "gpt-oss-120b",
+ "opened_at": "2026-12-25T06:52:38+00:00",
+ "steps": [
+  {
+   "after_seconds": 6.6,
+   "what": "measured",
+   "by": "model",
+   "evidence": {
+    "id": "ev_1",
+    "tool": "compare_versions",
+    "arguments": {
+     "minutes": 3
+    },
+    "result": {
+     "minutes": 3,
+     "until_utc": "06:52:42",
+     "versions": {
+      "v1": {
+       "reachable": true,
+       "now": {
+        "requests": 1469,
+        "server_error_percent": 0.0,
+        "client_error_percent": 1.3,
+        "median_ms": 22,
+        "p95_ms": 7128
+       },
+       "before": {
+        "requests": 1935,
+        "server_error_percent": 0.0,
+        "client_error_percent": 1.1,
+        "median_ms": 15,
+        "p95_ms": 71
+       }
+      },
+      "v2": {
+       "reachable": true,
+       "now": {
+        "requests": 164,
+        "server_error_percent": 0.0,
+        "client_error_percent": 1.9,
+        "median_ms": 16,
+        "p95_ms": 6842
+       },
+       "before": {
+        "requests": 215,
+        "server_error_percent": 0.0,
+        "client_error_percent": 2.9,
+        "median_ms": 13,
+        "p95_ms": 52
+       }
+      }
+     },
+     "notes": []
+    }
+   }
+  },
+  {
+   "after_seconds": 7.1,
+   "what": "measured",
+   "by": "model",
+   "evidence": {
+    "id": "ev_2",
+    "tool": "check_dependencies",
+    "arguments": {
+     "minutes": 3
+    },
+    "result": {
+     "minutes": 3,
+     "until_utc": "06:52:45",
+     "dependencies": {
+      "postgres": {
+       "reachable_now": true,
+       "reachable_percent": 100.0,
+       "connections_used": 26.0,
+       "connections_allowed": 100.0,
+       "sessions_waiting_for_a_lock": 0.0,
+       "longest_transaction_seconds": 3.5
+      },
+      "redis": {
+       "reachable_now": false,
+       "reachable_percent": 33.3
+      },
+      "rabbitmq": {
+       "reachable_now": true,
+       "reachable_percent": 100.0,
+       "messages_waiting": 0.0,
+       "consumers": 3.0
+      }
+     },
+     "notes": [
+      "Measured by monitoring every 15 seconds, not by the booking app. A dependency can answer here and still be slow or fail for the app. The booking logs show what the app sees."
+     ]
+    }
+   }
+  },
+  {
+   "after_seconds": 8.9,
+   "what": "diagnosed",
+   "by": "model"
+  }
+ ],
+ "diagnosis": {
+  "root_cause": "dependency",
+  "component": "redis",
+  "confidence": "high",
+  "evidence": [
+   {
+    "id": "ev_1",
+    "claim": "Both booking-v1 and booking-v2 have p95 latency around 7000 ms (v1 p95_ms: 7128, v2 p95_ms: 6842) in the last 3 minutes, while error percentages remain low."
+   },
+   {
+    "id": "ev_2",
+    "claim": "Redis reachable_percent is 33.3% in the last 3 minutes, indicating it is largely unavailable."
+   }
+  ],
+  "ruled_out": [
+   {
+    "cause": "bad_release",
+    "evidence_id": "ev_1"
+   },
+   {
+    "cause": "traffic",
+    "evidence_id": "ev_1"
+   },
+   {
+    "cause": "no_fault",
+    "evidence_id": "ev_2"
+   }
+  ],
+  "action": "fix_dependency"
+ },
+ "effect": "A person must repair redis. This service changes nothing.",
+ "decided_at": "2026-12-25T06:53:03+00:00",
+ "result": null,
+ "after": {
+  "at": "2026-12-25T06:55:34+00:00",
+  "text": "redis answers; v1 has p95 61 ms and 0.0% server errors; v2 has p95 51 ms and 0.0% server errors.",
+  "versions": {
+   "v1": {
+    "p95_ms": 61,
+    "server_error_percent": 0.0
+   },
+   "v2": {
+    "p95_ms": 51,
+    "server_error_percent": 0.0
+   }
+  }
+ }
+}

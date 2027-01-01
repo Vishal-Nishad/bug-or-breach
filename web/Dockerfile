@@ -6,6 +6,10 @@ COPY . .
 # The cache keeps the downloads, so a new try gets only what is missing.
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund && npm test && npm run build
 
+# Only the files of the live demo:  docker build --target demo --output web/dist-demo web
+FROM scratch AS demo
+COPY --from=build /web/dist-demo /
+
 FROM nginxinc/nginx-unprivileged:1.28-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /web/dist /usr/share/nginx/html

@@ -1,0 +1,265 @@
+{
+ "id": "6667a92e-cac7-4434-95eb-f738d24f7920",
+ "alert": "Users say that booking is slow",
+ "model": "gpt-oss-20b",
+ "opened_at": "2026-12-25T13:14:12+00:00",
+ "steps": [
+  {
+   "after_seconds": 4.8,
+   "what": "measured",
+   "by": "model",
+   "evidence": {
+    "id": "ev_1",
+    "tool": "compare_versions",
+    "arguments": {
+     "minutes": 3
+    },
+    "result": {
+     "minutes": 3,
+     "until_utc": "13:14:15",
+     "versions": {
+      "v1": {
+       "reachable": true,
+       "now": {
+        "requests": 7636,
+        "server_error_percent": 0.0,
+        "client_error_percent": 2.4,
+        "median_ms": 2845,
+        "p95_ms": 5571
+       },
+       "before": {
+        "requests": 2389,
+        "server_error_percent": 0.0,
+        "client_error_percent": 2.2,
+        "median_ms": 5,
+        "p95_ms": 27
+       }
+      },
+      "v2": {
+       "reachable": true,
+       "now": {
+        "requests": 888,
+        "server_error_percent": 0.0,
+        "client_error_percent": 2.1,
+        "median_ms": 8,
+        "p95_ms": 45
+       },
+       "before": {
+        "requests": 265,
+        "server_error_percent": 0.0,
+        "client_error_percent": 0.8,
+        "median_ms": 4,
+        "p95_ms": 25
+       }
+      }
+     },
+     "notes": []
+    }
+   }
+  },
+  {
+   "after_seconds": 4.8,
+   "what": "measured",
+   "by": "code",
+   "evidence": {
+    "id": "ev_2",
+    "tool": "query_metric",
+    "arguments": {
+     "metric": "requests_per_second",
+     "minutes": 30
+    },
+    "result": {
+     "metric": "requests_per_second",
+     "minutes": 30,
+     "seconds_between_points": 150,
+     "series": {
+      "v1": [
+       [
+        "12:44:15",
+        13.26
+       ],
+       [
+        "12:46:45",
+        13.41
+       ],
+       [
+        "12:49:15",
+        13.23
+       ],
+       [
+        "12:51:45",
+        13.35
+       ],
+       [
+        "12:54:15",
+        13.37
+       ],
+       [
+        "12:56:45",
+        13.31
+       ],
+       [
+        "12:59:15",
+        13.48
+       ],
+       [
+        "13:01:45",
+        13.41
+       ],
+       [
+        "13:04:15",
+        13.3
+       ],
+       [
+        "13:06:45",
+        13.4
+       ],
+       [
+        "13:09:15",
+        13.28
+       ],
+       [
+        "13:11:45",
+        13.32
+       ],
+       [
+        "13:14:15",
+        48.44
+       ]
+      ],
+      "v2": [
+       [
+        "12:44:15",
+        1.48
+       ],
+       [
+        "12:46:45",
+        1.49
+       ],
+       [
+        "12:49:15",
+        1.48
+       ],
+       [
+        "12:51:45",
+        1.49
+       ],
+       [
+        "12:54:15",
+        1.48
+       ],
+       [
+        "12:56:45",
+        1.48
+       ],
+       [
+        "12:59:15",
+        1.5
+       ],
+       [
+        "13:01:45",
+        1.49
+       ],
+       [
+        "13:04:15",
+        1.48
+       ],
+       [
+        "13:06:45",
+        1.48
+       ],
+       [
+        "13:09:15",
+        1.48
+       ],
+       [
+        "13:11:45",
+        1.48
+       ],
+       [
+        "13:14:15",
+        5.64
+       ]
+      ]
+     },
+     "notes": []
+    }
+   }
+  },
+  {
+   "after_seconds": 4.9,
+   "what": "read",
+   "by": "code",
+   "because_of": "ev_2",
+   "guides": [
+    "traffic-spike.md#signs",
+    "traffic-spike.md#easy-to-confuse-with",
+    "traffic-spike.md#confirm"
+   ]
+  },
+  {
+   "after_seconds": 6.2,
+   "what": "measured",
+   "by": "model",
+   "evidence": {
+    "id": "ev_3",
+    "tool": "search_logs",
+    "arguments": {
+     "component": "booking",
+     "min_level": "WARNING",
+     "minutes": 5,
+     "version": "v1"
+    },
+    "result": {
+     "component": "booking",
+     "minutes": 5,
+     "until_utc": "13:14:17",
+     "matching_lines": 0,
+     "all_lines_in_period": 14171,
+     "groups": [],
+     "groups_not_shown": 0,
+     "notes": []
+    }
+   }
+  },
+  {
+   "after_seconds": 13.4,
+   "what": "diagnosed",
+   "by": "model"
+  }
+ ],
+ "diagnosis": {
+  "root_cause": "traffic",
+  "component": "none",
+  "confidence": "high",
+  "evidence": [
+   {
+    "id": "ev_1",
+    "claim": "v1 requests increased from 2389 to 7636 in 3 min, median latency rose from 5 ms to 2845 ms, p95 from 27 ms to 5571 ms"
+   },
+   {
+    "id": "ev_2",
+    "claim": "requests_per_second for v1 spiked from 13.41 req/s to 48.44 req/s at 13:14:15; v2 spiked from 1.49 req/s to 5.64 req/s"
+   }
+  ],
+  "ruled_out": [],
+  "action": "rate_limit"
+ },
+ "effect": "A person must limit the traffic. This service changes nothing.",
+ "decided_at": "2026-12-25T13:14:37+00:00",
+ "result": null,
+ "after": {
+  "at": "2026-12-25T13:17:08+00:00",
+  "text": "v1 has p95 25 ms and 0.0% server errors; v2 has p95 25 ms and 0.0% server errors.",
+  "versions": {
+   "v1": {
+    "p95_ms": 25,
+    "server_error_percent": 0.0
+   },
+   "v2": {
+    "p95_ms": 25,
+    "server_error_percent": 0.0
+   }
+  }
+ }
+}

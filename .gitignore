@@ -47,6 +47,8 @@ infra/nginx/certs/*.crt
 
 # Node and Go builds
 node_modules/
+dist-site/
+dist-demo/
 bin/
 
 # Packet captures

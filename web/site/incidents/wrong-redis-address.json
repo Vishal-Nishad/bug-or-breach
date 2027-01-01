@@ -1,0 +1,226 @@
+{
+ "id": "d34804e9-8ac2-4171-9870-7e1049fd49fd",
+ "alert": "Users say that booking has problems in the last few minutes.",
+ "model": "gpt-oss-120b",
+ "opened_at": "2026-12-29T03:40:15+00:00",
+ "steps": [
+  {
+   "after_seconds": 1.9,
+   "what": "measured",
+   "by": "model",
+   "evidence": {
+    "id": "ev_1",
+    "tool": "compare_versions",
+    "arguments": {
+     "minutes": 5
+    },
+    "result": {
+     "minutes": 5,
+     "until_utc": "03:40:17",
+     "versions": {
+      "v1": {
+       "reachable": true,
+       "now": {
+        "requests": 3735,
+        "server_error_percent": 0.0,
+        "client_error_percent": 2.6,
+        "median_ms": 8,
+        "p95_ms": 40
+       },
+       "before": {
+        "requests": 3993,
+        "server_error_percent": 0.0,
+        "client_error_percent": 3.0,
+        "median_ms": 9,
+        "p95_ms": 44
+       }
+      },
+      "v2": {
+       "reachable": true,
+       "now": {
+        "requests": 391,
+        "server_error_percent": 0.0,
+        "client_error_percent": 3.4,
+        "median_ms": 9,
+        "p95_ms": 9324
+       },
+       "before": {
+        "requests": 442,
+        "server_error_percent": 0.0,
+        "client_error_percent": 2.3,
+        "median_ms": 8,
+        "p95_ms": 40
+       }
+      }
+     },
+     "notes": []
+    }
+   }
+  },
+  {
+   "after_seconds": 2.4,
+   "what": "measured",
+   "by": "model",
+   "evidence": {
+    "id": "ev_2",
+    "tool": "search_logs",
+    "arguments": {
+     "component": "booking",
+     "min_level": "WARNING",
+     "minutes": 5,
+     "version": "v2"
+    },
+    "result": {
+     "component": "booking",
+     "minutes": 5,
+     "until_utc": "03:40:17",
+     "matching_lines": 178,
+     "other_version": {
+      "version": "v1",
+      "matching_lines": 0
+     },
+     "all_lines_in_period": 657,
+     "groups": [
+      {
+       "count": 73,
+       "level": "WARNING",
+       "version": "v2",
+       "first": "03:37:23",
+       "last": "03:40:17",
+       "example": "[CACHE ERROR] Redis get failed (failing open to Postgres): Error -2 connecting to redis-cache:6379. Name or service not known."
+      },
+      {
+       "count": 71,
+       "level": "WARNING",
+       "version": "v2",
+       "first": "03:37:27",
+       "last": "03:40:15",
+       "example": "[CACHE ERROR] Redis set failed: Error -2 connecting to redis-cache:6379. Name or service not known."
+      },
+      {
+       "count": 34,
+       "level": "WARNING",
+       "version": "v2",
+       "first": "03:37:26",
+       "last": "03:40:14",
+       "example": "[CACHE ERROR] Redis cache invalidation failed: Error -2 connecting to redis-cache:6379. Name or service not known."
+      }
+     ],
+     "groups_not_shown": 0,
+     "notes": []
+    }
+   }
+  },
+  {
+   "after_seconds": 2.4,
+   "what": "read",
+   "by": "code",
+   "because_of": "ev_2",
+   "guides": [
+    "redis.md#confirm",
+    "redis.md#easy-to-confuse-with",
+    "redis.md#repair"
+   ]
+  },
+  {
+   "after_seconds": 3.1,
+   "what": "measured",
+   "by": "model",
+   "evidence": {
+    "id": "ev_3",
+    "tool": "check_dependencies",
+    "arguments": {
+     "minutes": 5
+    },
+    "result": {
+     "minutes": 5,
+     "until_utc": "03:40:18",
+     "dependencies": {
+      "postgres": {
+       "reachable_now": true,
+       "reachable_percent": 100.0,
+       "connections_used": 13.0,
+       "connections_allowed": 100.0,
+       "sessions_waiting_for_a_lock": 0.0,
+       "longest_transaction_seconds": 0.0
+      },
+      "redis": {
+       "reachable_now": true,
+       "reachable_percent": 100.0,
+       "connected_clients": 4.0,
+       "commands_per_second": 8.9,
+       "memory_used_mb": 1.3
+      },
+      "rabbitmq": {
+       "reachable_now": true,
+       "reachable_percent": 100.0,
+       "messages_waiting": 0.0,
+       "consumers": 3.0
+      },
+      "kafka": {
+       "reachable_now": true,
+       "reachable_percent": 100.0,
+       "brokers": 1.0,
+       "messages_per_second": 2.3
+      }
+     },
+     "notes": [
+      "Measured by monitoring every 15 seconds, not by the booking app. A dependency can answer here and still be slow or fail for the app. The booking logs show what the app sees."
+     ]
+    }
+   }
+  },
+  {
+   "after_seconds": 7.1,
+   "what": "diagnosed",
+   "by": "model"
+  }
+ ],
+ "diagnosis": {
+  "root_cause": "bad_release",
+  "component": "booking-v2",
+  "confidence": "medium",
+  "evidence": [
+   {
+    "id": "ev_1",
+    "claim": "In the last 5 minutes v2 has p95 latency 9324 ms while v1 p95 latency is 44 ms"
+   },
+   {
+    "id": "ev_2",
+    "claim": "v2 logs contain 178 warning lines in the last 5 minutes, all of the form \"[CACHE ERROR] Redis ... Name or service not known\""
+   },
+   {
+    "id": "ev_3",
+    "claim": "Redis is reported reachable (100 % reachable_percent) but the warnings indicate the v2 process cannot resolve the Redis host"
+   }
+  ],
+  "ruled_out": [
+   {
+    "cause": "dependency",
+    "evidence_id": "ev_3"
+   },
+   {
+    "cause": "traffic",
+    "evidence_id": "ev_1"
+   },
+   {
+    "cause": "attack",
+    "evidence_id": "ev_1"
+   }
+  ],
+  "action": "reduce_canary"
+ },
+ "effect": "v2 goes from 10% to 0% of the traffic. v1 gets the rest.",
+ "decided_at": "2026-12-29T03:40:23+00:00",
+ "result": "v2 now gets 0% of the traffic.",
+ "after": {
+  "at": "2026-12-29T03:42:53+00:00",
+  "text": "v1 has p95 43 ms and 0.0% server errors; v2 gets no traffic.",
+  "versions": {
+   "v1": {
+    "p95_ms": 43,
+    "server_error_percent": 0.0
+   }
+  }
+ }
+}
