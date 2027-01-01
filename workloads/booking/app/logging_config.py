@@ -11,7 +11,7 @@ from app.version import VERSION
 # even deep in the code where the request itself is not available.
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 
-REQUEST_FIELDS = ("method", "path", "status", "duration_ms")
+REQUEST_FIELDS = ("method", "path", "status", "duration_ms", "account_id", "records")
 
 
 class JsonFormatter(logging.Formatter):

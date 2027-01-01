@@ -1,6 +1,9 @@
-from pydantic import BaseModel, ConfigDict, Field, EmailStr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, EmailStr, SecretStr, model_validator
 from typing import List, Optional
-from datetime import date
+from datetime import date, datetime
+
+# SecretStr shows only stars when it is printed or logged. The longest one is limited, because hashing takes time
+NewPassword = Field(..., min_length=12, max_length=128, description="At least 12 characters")
 
 # ----------------- Guest Schemas -----------------
 class GuestBase(BaseModel):
@@ -9,11 +12,29 @@ class GuestBase(BaseModel):
     phone: str = Field(..., min_length=7, max_length=20, description="Contact phone number")
 
 class GuestCreate(GuestBase):
-    pass
+    password: SecretStr = NewPassword
 
 class GuestResponse(GuestBase):
     id: int
     model_config = ConfigDict(from_attributes=True)
+
+
+# ----------------- Login Schemas -----------------
+class StaffCreate(BaseModel):
+    email: EmailStr
+    password: SecretStr = NewPassword
+
+class StaffResponse(BaseModel):
+    email: EmailStr
+
+class Login(BaseModel):
+    email: EmailStr
+    password: SecretStr = Field(..., max_length=128)
+
+class LoginResponse(BaseModel):
+    token: str = Field(..., description="Send it with every request: `Authorization: Bearer <token>`")
+    expires_at: datetime
+    guest_id: Optional[int] = Field(None, description="Your own ID, for bookings. Staff have none")
 
 
 # ----------------- Unit Schemas -----------------

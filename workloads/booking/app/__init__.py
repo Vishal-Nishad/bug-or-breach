@@ -1,9 +1,1 @@
-"""
-Reservation API package.
-"""
-
-__version__ = "0.1.0"
-
-from app.main import app
-
-__all__ = ["app"] 
+"""Reservation API. uvicorn starts `app.main:app`, Celery `app.worker`, and the outbox relay is `app.relay`."""

@@ -42,8 +42,10 @@ class RequestRecorder:
         def record(level: int, what: str, **more) -> None:
             seconds = time.perf_counter() - start
             record_request(scope, status, seconds)
+            # Who asked, and how many guests or bookings they got to see. Somebody who copies everything is found with it
+            who = {name: scope["state"][name] for name in ("account_id", "records") if name in scope["state"]}
             logger.log(level, what, extra={"method": scope["method"], "path": scope["path"], "status": status,
-                                           "duration_ms": round(seconds * 1000, 2)}, **more)
+                                           "duration_ms": round(seconds * 1000, 2), **who}, **more)
 
         try:
             await self.app(scope, receive, send_with_id)

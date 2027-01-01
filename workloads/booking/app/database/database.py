@@ -13,7 +13,8 @@ engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True,  # Enable connection health checks
     pool_size=5,         # Set the pool size
-    max_overflow=10      # Set the maximum overflow
+    max_overflow=10,     # Set the maximum overflow
+    hide_parameters=True # An error must not show names, emails or password hashes, because it goes into the log
 )
 
 # Create session factory

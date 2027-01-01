@@ -1,10 +1,11 @@
 from contextlib import contextmanager
 
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import date
-from app import outbox
+from app import logins, outbox
 from app.models import models
 from app.schemas import schemas
 
@@ -32,15 +33,24 @@ def commit_or_conflict(db: Session, error_code: str, message: str):
         db.commit()
 
 # Guest CRUD operations
-def create_guest(db: Session, guest: schemas.GuestCreate):
-    db_guest = models.Guest(**guest.model_dump())
-    db.add(db_guest)
-    commit_or_conflict(db, UNIQUE_VIOLATION, GUEST_EXISTS)
+def create_guest(db: Session, guest: schemas.GuestCreate, password_hash: str):
+    """The guest and their account, both or none. An email that exists is no error for Postgres, because it would write
+    the refused statement into its log, with the email and the password hash."""
+    db_guest = db.scalars(insert(models.Guest).values(**guest.model_dump(exclude={"password"}))
+                          .on_conflict_do_nothing().returning(models.Guest)).first()
+    if not db_guest or not logins.add_account(db, guest.email, password_hash, logins.GUEST, db_guest.id):
+        db.rollback()
+        raise ValueError(GUEST_EXISTS)
+    db.commit()
     db.refresh(db_guest)
     return db_guest
 
-def get_guests(db: Session, skip: int = 0, limit: int = 100):
-    return db.query(models.Guest).offset(skip).limit(limit).all()
+def get_guests(db: Session, skip: int = 0, limit: int = 100, guest_id: Optional[int] = None):
+    """All guests, or only this one. The order is fixed, or a row could be on two pages and another one on none."""
+    query = db.query(models.Guest)
+    if guest_id is not None:
+        query = query.filter(models.Guest.id == guest_id)
+    return query.order_by(models.Guest.id).offset(skip).limit(limit).all()
 
 def get_guest(db: Session, guest_id: int):
     return db.query(models.Guest).filter(models.Guest.id == guest_id).first()
@@ -54,7 +64,7 @@ def create_unit(db: Session, unit: schemas.UnitCreate):
     return db_unit
 
 def get_units(db: Session, skip: int = 0, limit: int = 100):
-    return db.query(models.Unit).offset(skip).limit(limit).all()
+    return db.query(models.Unit).order_by(models.Unit.id).offset(skip).limit(limit).all()
 
 def get_unit(db: Session, unit_id: int):
     return db.query(models.Unit).filter(models.Unit.id == unit_id).first()
@@ -107,21 +117,25 @@ def create_reservation(db: Session, reservation: schemas.ReservationCreate):
     db.refresh(db_reservation)
     return db_reservation
 
-def get_reservations(db: Session, skip: int = 0, limit: int = 100):
-    return db.query(models.Reservation).offset(skip).limit(limit).all()
+def get_reservations(db: Session, skip: int = 0, limit: int = 100, guest_id: Optional[int] = None):
+    """All bookings, or only those of this guest."""
+    query = db.query(models.Reservation)
+    if guest_id is not None:
+        query = query.filter(models.Reservation.guest_id == guest_id)
+    return query.order_by(models.Reservation.id).offset(skip).limit(limit).all()
 
 def get_reservation(db: Session, reservation_id: int):
     return db.query(models.Reservation).filter(models.Reservation.id == reservation_id).first()
 
-def update_reservation(db: Session, reservation_id: int, reservation_update: schemas.ReservationUpdate):
+def update_reservation(db: Session, reservation_id: int, reservation_update: schemas.ReservationUpdate,
+                       guest_id: Optional[int] = None):
+    """With `guest_id`, a booking of anybody else is "not found", and it is never locked."""
     # 1. Lock the reservation, so two changes to it cannot each check half of the result.
     # Always lock the reservation before the unit. A fixed order prevents deadlocks.
-    db_reservation = (
-        db.query(models.Reservation)
-        .filter(models.Reservation.id == reservation_id)
-        .with_for_update()
-        .first()
-    )
+    query = db.query(models.Reservation).filter(models.Reservation.id == reservation_id)
+    if guest_id is not None:
+        query = query.filter(models.Reservation.guest_id == guest_id)
+    db_reservation = query.with_for_update().first()
     if not db_reservation:
         raise ValueError("Reservation not found")
     

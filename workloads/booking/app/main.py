@@ -5,9 +5,11 @@ from fastapi.responses import PlainTextResponse, JSONResponse
 from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
 from datetime import datetime, timezone
 import logging
+import os
 
 from app.logging_config import configure_logging
 from app.api.endpoints import router
+from app import logins
 from app.database.database import engine, Base
 from app.metrics import publish_zeros
 from app.middleware import RequestRecorder
@@ -19,6 +21,7 @@ logger = logging.getLogger("booking-api")
 # Create database tables
 try:
     Base.metadata.create_all(bind=engine)
+    logins.ensure_first_staff(os.environ["STAFF_EMAIL"], os.environ["STAFF_PASSWORD"])
     logger.info("Database tables verified/created successfully")
 except Exception as e:
     logger.error(f"Error creating database tables: {str(e)}")
@@ -82,6 +85,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 async def http_exception_handler(request: Request, exc: HTTPException):
     return JSONResponse(
         status_code=exc.status_code,
+        headers=exc.headers,
         content={
             "success": False,
             "status_code": exc.status_code,

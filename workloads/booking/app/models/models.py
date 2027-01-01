@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import (DDL, BigInteger, Boolean, Column, Date, DateTime, ForeignKey, Identity, Index, Integer, String, Text,
+from sqlalchemy import (DDL, BigInteger, Boolean, CheckConstraint, Column, Date, DateTime, ForeignKey, Identity, Index, Integer, String, Text,
                         event, func, text)
 from sqlalchemy.dialects.postgresql import JSONB, UUID, ExcludeConstraint
 from sqlalchemy.orm import relationship
@@ -17,6 +17,29 @@ class Guest(Base):
     email = Column(String(255), unique=True, index=True)
     phone = Column(String(50))
     reservations = relationship("Reservation", back_populates="guest")
+
+class Account(Base):
+    """The login of a guest or of a person who works here. Apart from the guests, so that no list of guests can ever
+    contain a password hash. `role` is written down, and never guessed from a missing guest."""
+    __tablename__ = "accounts"
+    __table_args__ = (
+        CheckConstraint("(role = 'guest' AND guest_id IS NOT NULL) OR (role = 'staff' AND guest_id IS NULL)",
+                        name="guest_or_staff"),
+    )
+    
+    id = Column(Integer, primary_key=True)
+    email = Column(String(255), unique=True, nullable=False)  # in small letters
+    password_hash = Column(String(255), nullable=False)
+    role = Column(String(20), nullable=False)
+    guest_id = Column(Integer, ForeignKey("guests.id", ondelete="CASCADE"), unique=True)
+    suspended_at = Column(DateTime(timezone=True))  # nobody can use it, until a person opens it again. See app/suspend.py
+
+class LoginSession(Base):
+    __tablename__ = "sessions"
+    
+    token_hash = Column(String(64), primary_key=True)
+    account_id = Column(Integer, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False, index=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
 
 class Unit(Base):
     __tablename__ = "units"
